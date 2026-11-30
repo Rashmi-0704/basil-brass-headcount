@@ -176,9 +176,8 @@ export default function Home() {
         <div className="nav-links">
           <a href="#how">How it works</a>
           <a href="#samples">Samples</a>
-          <a href="#api">API</a>
-          <a className="btn btn-sm btn-ghost" href={REPO} target="_blank" rel="noreferrer">
-            <Icon.Github size={16} /> GitHub
+          <a className="btn btn-sm btn-primary" href="#top">
+            <Icon.Upload size={15} /> Upload a list
           </a>
         </div>
       </nav>
@@ -428,9 +427,15 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="api" className="section sr">
-          <SectionTitle eyebrow="For developers" title="The same engine, over an API" sub="POST the workbook and get JSON back. A valid file returns 200 with ok:true; an invalid one returns 400 with ok:false and the list of errors." />
-          <div className="api sr-item">
+        <details id="api" className="devbox">
+          <summary>
+            <Icon.Code size={16} /> For developers: use the same engine over an API
+          </summary>
+          <p className="muted small">
+            POST the workbook and get JSON back. A valid file returns 200 with <code>ok: true</code>; an invalid one returns 400 with{" "}
+            <code>ok: false</code> and the list of errors.
+          </p>
+          <div className="api">
             <div className="api-tabs">
               {(["multipart", "raw", "json"] as const).map((t) => (
                 <button type="button" key={t} className={`tab ${apiTab === t ? "is-active" : ""}`} onClick={() => setApiTab(t)}>
@@ -447,7 +452,7 @@ export default function Home() {
               <a href="/api/process" target="_blank" rel="noreferrer">GET /api/process</a> shows full usage.
             </p>
           </div>
-        </section>
+        </details>
       </main>
 
       <footer className="footer">
@@ -457,7 +462,7 @@ export default function Home() {
         </div>
         <span className="muted small">Talks to guests and the host only. Never the caterer.</span>
         <a href={REPO} target="_blank" rel="noreferrer" className="muted small">
-          Source on GitHub
+          Source code
         </a>
       </footer>
     </div>

@@ -575,3 +575,13 @@ button.grow:hover { background: var(--surface-2); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* developer box (collapsed API docs) */
+.devbox { margin-top: 56px; padding: 14px 18px; border-radius: var(--radius); border: 1px dashed var(--border-strong); background: var(--surface-2); }
+.devbox > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.devbox > summary::-webkit-details-marker { display: none; }
+.devbox > summary::after { content: "+"; margin-left: auto; font-size: 18px; color: var(--muted); }
+.devbox[open] > summary::after { content: "−"; }
+.devbox[open] > summary { margin-bottom: 10px; }
+.devbox .api { margin-top: 12px; }
+@media (max-width: 720px) { .nav-links .btn { display: inline-flex; } }
