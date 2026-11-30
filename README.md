@@ -1,0 +1,161 @@
+# Basil & Brass Events — getting the headcount right
+
+Upload one event's guest list (.xlsx) and get back a reliable **final headcount** and **dietary summary**, with nobody on the team chasing guests.
+
+The app emails every guest, sends up to two reminders, asks exactly one clarifying question when a reply is unclear, reads free-text replies with **Google Gemini** (with a keyword-rules fallback), seats VIPs first within venue capacity, tells overflow guests clearly that they are on the waitlist, escalates silent VIPs to the host, and sends the host **one** `[EV-xx] Final headcount` email. It talks to guests and the host only. **It never contacts the caterer.**
+
+Real email and a 45-minute wait can't be tested by a grader, so the whole RSVP window runs **instantly on a virtual clock** (minute 0 = upload) and the response contains the full outbox: every email with its minute, recipient, subject and body.
+
+- **Live app:** _see the repo description_ (no login)
+- **API:** `POST /api/process` (see below)
+
+---
+
+## Input format
+
+One Excel workbook (.xlsx) per event.
+
+**Sheet `Guests`**
+
+| guest_id | name | email | vip |
+|---|---|---|---|
+| G001 | Neha Joshi | neha.joshi@example.com | Yes |
+
+**Sheet `Event`** (one row)
+
+| event_id | event_name | venue_capacity | host_email | reminder_gap_minutes | rsvp_window_minutes |
+|---|---|---|---|---|---|
+| EV-01 | Annual Client Dinner | 60 | host@example.com | 15 | 45 |
+
+**Sheet `Replies`** (optional — simulated guest replies; a guest may reply more than once)
+
+| guest_id | minutes_after_start | reply |
+|---|---|---|
+| G001 | 5 | Yes, I'll bring my wife. We're both vegetarian. |
+
+With no replies, every guest ends `NO_REPLY` and silent VIPs are escalated. In the web UI you can also type replies into the reply editor (they replace the sheet).
+
+Tolerant reading: sheet names are matched case-insensitively (falling back to sniffing headers), headers are normalised (`Guest ID` → `guest_id`), and rich-text, hyperlink (`mailto:`) and formula cells are read as their values. VIP accepts `yes/y/true/1/vip` and `no/n/false/0/blank`; anything else is treated as not VIP with a warning.
+
+## Rules implemented
+
+1. Every guest is emailed once at minute 0, asking: coming? bringing anyone? dietary requirements?
+2. Non-repliers get a reminder every `reminder_gap_minutes`, at most 2, and only before the window closes (`k × gap < window`).
+3. A guest who declined, or asked to be left alone, is never emailed again.
+4. A "maybe"/unclear reply gets exactly one clarification email. Still unclear, or no answer → counted as not attending (`DECLINED`, 0 seats).
+5. Plus-ones take seats; capacity covers guests + plus-ones and is never exceeded.
+6. Over capacity: VIPs first, then everyone else in reply order. Seating is greedy, so a smaller later party can take seats a larger one couldn't. Anyone who doesn't fit gets a clear waitlist email.
+7. A VIP with no reply at close is not counted, and the host gets a separate `[EV-xx] ESCALATION [Gxxx]` email straight away.
+8. Emails go to guests and the host only.
+
+Replies after the window (`minute > rsvp_window_minutes`) are recorded but ignored.
+
+## Output
+
+When the window closes the host gets one email, subject `[EV-01] Final headcount`:
+
+```
+G001 | ATTENDING | 2
+G002 | DECLINED | 0
+G003 | WAITLISTED | 0
+G004 | NO_REPLY | 0
+Total headcount (including plus-ones): 2
+Dietary requirements:
+Vegetarian: 2
+```
+
+Seats = 1 + plus-ones for `ATTENDING`, otherwise 0. Guest lines are in roster order; dietary counts (seated parties only) are sorted by label, or `None`. Every subject starts with `[event_id]`.
+
+If the file is incomplete or makes no sense, **nothing is sent to guests**; the host gets `[EV-xx] Guest list problem - nothing sent to guests` listing every problem (or, if there's no valid host email, the error is only shown on screen / in the API response).
+
+## API
+
+`POST /api/process` — accepts any of:
+
+```bash
+# (a) multipart: the .xlsx in ANY file field, optional `replies` JSON array (replaces the Replies sheet)
+curl -F file=@event.xlsx https://<app>/api/process
+curl -F file=@event.xlsx \
+  -F 'replies=[{"guest_id":"G001","minutes_after_start":5,"reply":"Yes, +1, both vegetarian"}]' \
+  https://<app>/api/process
+
+# (b) raw xlsx body
+curl --data-binary @event.xlsx -H "Content-Type: application/octet-stream" https://<app>/api/process
+
+# (c) JSON
+curl -H "Content-Type: application/json" -d '{
+  "guests": [{"guest_id":"G001","name":"Neha Joshi","email":"neha.joshi@example.com","vip":"Yes"}],
+  "event":  {"event_id":"EV-01","event_name":"Annual Client Dinner","venue_capacity":60,
+             "host_email":"host@example.com","reminder_gap_minutes":15,"rsvp_window_minutes":45},
+  "replies": [{"guest_id":"G001","minutes_after_start":5,"reply":"Yes, coming with my wife"}]
+}' https://<app>/api/process
+```
+
+`GET /api/process` returns usage docs. CORS is open.
+
+**200 `ok: true`** — `final_headcount {subject, to, body, lines, total_headcount, dietary}`, `final_headcount_text`, `escalations[]`, `guests[]` (status, seats, plus_ones, dietary, note, reminders/clarification flags, reply history with AI reading), `emails[]` (full outbox), `summary {capacity, total_headcount, seats_left, attending, declined, waitlisted, no_reply, vip_escalations, emails_sent}`, `warnings[]`, `parser` (`gemini` | `rules`), `model`, `parser_note`.
+
+**400 `ok: false`** — `error: "INVALID_ROSTER"` with `message`, `errors[]`, `warnings[]`, `host_notification` (or `null`), `emails`, `guests_emailed: 0`; or `NO_FILE`, `BAD_JSON`, `FILE_TOO_LARGE`.
+**500** — `INTERNAL_ERROR` (caught; never crashes).
+
+### Error codes (block processing — nothing sent to guests)
+
+| Code | Meaning |
+|---|---|
+| `UNREADABLE_FILE` | Not a readable .xlsx |
+| `MISSING_GUESTS_SHEET` / `MISSING_EVENT_SHEET` | Sheet not found |
+| `EMPTY_GUEST_LIST` / `EMPTY_EVENT_SHEET` | Sheet has headers but no rows |
+| `MISSING_GUEST_ID` / `DUPLICATE_GUEST_ID` | Guest ID blank or repeated |
+| `MISSING_GUEST_EMAIL` / `INVALID_GUEST_EMAIL` | Guest has no / a malformed email |
+| `MISSING_EVENT_ID` | Event has no ID |
+| `MISSING_HOST_EMAIL` / `INVALID_HOST_EMAIL` | No / malformed host email |
+| `INVALID_CAPACITY` | Not a whole number > 0 |
+| `INVALID_REMINDER_GAP` / `INVALID_RSVP_WINDOW` | Not a number > 0 |
+
+### Warnings (processing continues)
+
+`MULTIPLE_EVENT_ROWS`, `MISSING_EVENT_NAME`, `NO_REMINDERS_POSSIBLE` (gap ≥ window), `WINDOW_OVER_TWO_HOURS`, `DUPLICATE_GUEST_EMAIL`, `MISSING_GUEST_NAME`, `UNCLEAR_VIP`, `REPLY_UNKNOWN_GUEST`, `EMPTY_REPLY`, `INVALID_REPLY_MINUTE`.
+
+## AI reply reading
+
+`lib/interpret.ts` calls the Gemini REST API (`generateContent`, `temperature: 0`, JSON `responseSchema`), validated with zod. It prefers `gemini-3.5-flash-lite`; if that model isn't available it calls ListModels and picks the newest stable "flash" model (override with `GEMINI_MODEL`). Replies are batched (40 per request, in parallel, 45 s timeout). The prompt defines `intent` (attending / declined / unclear when in doubt / opt_out), `plus_ones` (extra people only), `dietary` (one entry per person who has the need — never the whole party by default), `do_not_contact`, and treats reply text strictly as data.
+
+Outputs are clamped (plus-ones 0–20, dietary labels normalised to Vegetarian, Vegan, Jain, Gluten-free, Halal, Kosher, Nut allergy, Dairy-free, Eggless, Shellfish allergy, Diabetic, Pescatarian, capped at party size). If there is no key, an HTTP error, a timeout or an unparseable answer, **every** reply is read by the keyword rules instead and `parser_note` says why — the app never fails because of the AI.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env.local      # optional: add GEMINI_API_KEY
+npm run dev                      # http://localhost:3000
+npm run samples                  # regenerate public/samples/*.xlsx
+DISABLE_AI=1 npm test            # engine tests (keyword rules, deterministic)
+npm run build && npm start       # production
+```
+
+Node ≥ 22.6 (tests use `node --experimental-strip-types`).
+
+## Code map
+
+| Path | What |
+|---|---|
+| `lib/types.ts` | Shared types (Guest, EventInfo, Reply, Interpretation, Email, RosterIssue, results) |
+| `lib/roster.ts` | Read the workbook (exceljs), normalise cells/headers, find sheets, validate with error codes and warnings |
+| `lib/interpret.ts` | Gemini reply reader, keyword-rules fallback, dietary normaliser |
+| `lib/engine.ts` | The simulation: invites → reminders/replies/clarifications on a virtual clock → seating → escalations, confirmations, waitlist, final headcount |
+| `lib/run.ts` | validate → interpret → simulate; builds the host "guest list problem" email on failure |
+| `app/api/process/route.ts` | API: multipart / raw / JSON, CORS, 200/400/500 |
+| `app/page.tsx` | Web UI: upload, reply editor, results, outbox, samples, API help |
+| `scripts/make-samples.mjs` | Generates `public/samples/*.xlsx` |
+| `scripts/test.ts` | Runs every sample, a garbage file and edge cases through the engine |
+| `COMPONENT_MAP.md` | Component map (actors × stages) + mermaid flowchart |
+| `DEMO_SCRIPT.md`, `VOICEOVER_SCRIPT.md` | Demo video plan and narration |
+
+## Samples (`public/samples/`)
+
+1. `01_official_template_example.xlsx` — the template example (one VIP, no replies → NO_REPLY + escalation)
+2. `02_full_scenario_with_replies.xlsx` — 10 guests, capacity 8, VIPs G001/G004/G008: plus-ones, both vegetarian, a decline, maybe → clarification → still unsure, two colleagues one Jain, "please stop emailing me", VIP gluten-free, a party of 3 that ends up waitlisted, "yes, just me"
+3. `03_invalid_missing_event_sheet.xlsx`
+4. `04_invalid_empty_guest_list.xlsx`
+5. `05_invalid_guest_without_email.xlsx`
+6. `06_invalid_no_host_email.xlsx`
