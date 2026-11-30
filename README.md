@@ -145,7 +145,11 @@ Node ≥ 22.6 (tests use `node --experimental-strip-types`).
 | `lib/engine.ts` | The simulation: invites → reminders/replies/clarifications on a virtual clock → seating → escalations, confirmations, waitlist, final headcount |
 | `lib/run.ts` | validate → interpret → simulate; builds the host "guest list problem" email on failure |
 | `app/api/process/route.ts` | API: multipart / raw / JSON, CORS, 200/400/500 |
-| `app/page.tsx` | Web UI: upload, reply editor, results, outbox, samples, API help |
+| `app/page.tsx` | Web UI: hero, 3-step uploader (file → optional replies → run), how it works, samples, API help |
+| `app/components/Results.tsx` | Results: banner, animated stat tiles, final headcount email, escalations, guest list (filters, search, per-reply AI reading), outbox |
+| `app/components/SeatMap.tsx` | The venue as seats coloured by party (VIP / guest / free) plus the waitlist outside the room |
+| `app/components/Timeline.tsx` | The RSVP window on the simulated clock with a GSAP playhead; click a marker to see what happened at that minute |
+| `app/components/motion.ts` | Animation failsafe: content is never left hidden if animation frames are throttled |
 | `scripts/make-samples.mjs` | Generates `public/samples/*.xlsx` |
 | `scripts/test.ts` | Runs every sample, a garbage file and edge cases through the engine |
 | `COMPONENT_MAP.md` | Component map (actors × stages) + mermaid flowchart |
