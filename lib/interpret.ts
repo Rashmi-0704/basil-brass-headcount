@@ -94,6 +94,41 @@ const RELATION =
 const RELATION_PLURAL =
   "(kids|children|sons|daughters|friends|colleagues|coworkers|co-workers|parents|brothers|sisters|cousins|guests|teammates|associates|clients|family members|people|others|folks)";
 
+/** A clause saying someone is NOT (or maybe not) coming. */
+const NEG_ATTEND_RE =
+  /\b(can'?t|cannot|can not|won'?t|will not|isn'?t|is not|aren'?t|are not|not|unable to|may not|might not|doesn'?t|does not)\s+(be\s+)?(able to\s+)?(come|coming|make|attend|attending|join|joining|be there|go|going)\b|\b(not sure|unsure|don'?t know|no idea)\b/;
+
+/** Count companions named in one clause. */
+function companionsIn(clause: string, countedNouns: Set<string>): number {
+  let count = 0;
+  let m: RegExpExecArray | null;
+  const usedIdx: Array<[number, number]> = [];
+  // numbered plurals: "two colleagues", "our 2 kids", "both kids"
+  const pluralRe = new RegExp(`\\b(\\d{1,2}|a couple of|two|three|four|five|six|seven|eight|nine|ten|both|couple of)\\s+(?:of\\s+)?(?:my|our|the)?\\s*(?:\\w+\\s)?${RELATION_PLURAL}\\b`, "g");
+  while ((m = pluralRe.exec(clause))) {
+    const w = m[1].replace(/^a couple of$|^couple of$/, "two");
+    count += toNum(w) ?? 2;
+    countedNouns.add(m[2]);
+    usedIdx.push([m.index, m.index + m[0].length]);
+  }
+  // un-numbered plurals: "my kids" -> 2 ("the kids" refers back to people already mentioned)
+  const barePluralRe = new RegExp(`\\b(?:my|our)\\s+${RELATION_PLURAL}\\b`, "g");
+  while ((m = barePluralRe.exec(clause))) {
+    const inside = usedIdx.some(([a, b]) => m!.index >= a && m!.index < b);
+    if (!inside && !countedNouns.has(m[1])) {
+      count += 2;
+      countedNouns.add(m[1]);
+    }
+  }
+  // singulars: "my wife", "a friend", "one colleague", "and son"
+  const singRe = new RegExp(`\\b(?:my|our|a|an|one|and|with|plus|her|his)\\s+(?:\\w+\\s)?${RELATION}\\b`, "g");
+  while ((m = singRe.exec(clause))) {
+    const inside = usedIdx.some(([a, b]) => m!.index >= a && m!.index < b);
+    if (!inside) count += 1;
+  }
+  return count;
+}
+
 function countPlusOnes(text: string): number {
   const t = text.toLowerCase();
   if (ALONE_RE.test(t) && !/\b(and|with|plus|bring|bringing)\b.*\b(wife|husband|partner|friend|colleague|kids?|son|daughter)\b/.test(t)) {
@@ -109,32 +144,20 @@ function countPlusOnes(text: string): number {
     if (n && n >= 1) return n - 1;
   }
   const plusWord = t.match(/\bplus[\s-]?(one|two|three|1|2|3)\b/);
-  let count = 0;
-  // numbered plurals: "two colleagues", "our 2 kids", "both kids"
-  const pluralRe = new RegExp(`\\b(\\d{1,2}|a couple of|two|three|four|five|six|seven|eight|nine|ten|both|couple of)\\s+(?:of\\s+)?(?:my|our|the)?\\s*(?:\\w+\\s)?${RELATION_PLURAL}\\b`, "g");
-  let m: RegExpExecArray | null;
-  const usedIdx: Array<[number, number]> = [];
+  // Clause by clause, so a companion in a negated clause ("my wife can't come",
+  // "I'm not sure about my wife") is not counted, and "she/he won't make it" cancels one.
   const countedNouns = new Set<string>();
-  while ((m = pluralRe.exec(t))) {
-    const w = m[1].replace(/^a couple of$|^couple of$/, "two");
-    count += toNum(w) ?? 2;
-    countedNouns.add(m[2]);
-    usedIdx.push([m.index, m.index + m[0].length]);
-  }
-  // un-numbered plurals: "my kids" -> 2 ("the kids" refers back to people already mentioned)
-  const barePluralRe = new RegExp(`\\b(?:my|our)\\s+${RELATION_PLURAL}\\b`, "g");
-  while ((m = barePluralRe.exec(t))) {
-    const inside = usedIdx.some(([a, b]) => m!.index >= a && m!.index < b);
-    if (!inside && !countedNouns.has(m[1])) {
-      count += 2;
-      countedNouns.add(m[1]);
+  let count = 0;
+  for (const clause of t.split(/[.;!\n,]|\bbut\b|\bthough\b|\bhowever\b|\balthough\b/)) {
+    if (!clause.trim()) continue;
+    const c = companionsIn(clause, countedNouns);
+    if (NEG_ATTEND_RE.test(clause)) {
+      if (c > 0) continue; // the companions named here are not coming
+      if (/\b(she|he)\b/.test(clause)) count = Math.max(0, count - 1);
+      else if (/\bthey\b/.test(clause)) count = 0;
+      continue;
     }
-  }
-  // singulars: "my wife", "a friend", "one colleague", "and son"
-  const singRe = new RegExp(`\\b(?:my|our|a|an|one|and|with|plus|her|his)\\s+(?:\\w+\\s)?${RELATION}\\b`, "g");
-  while ((m = singRe.exec(t))) {
-    const inside = usedIdx.some(([a, b]) => m!.index >= a && m!.index < b);
-    if (!inside) count += 1;
+    count += c;
   }
   if (count === 0 && plusWord) count = toNum(plusWord[1]) ?? 1;
   if (count === 0 && /\bbring(ing)?\s+(someone|somebody|a guest|my other half|my better half)\b/.test(t)) count = 1;
@@ -161,7 +184,14 @@ export function extractDietary(text: string, partySize: number): string[] {
       if (label === "Eggless" && /\bveg/.test(c) && !/\begg/.test(c.replace(/veggie|veggy/g, ""))) continue;
       let n = 1;
       const numbered = c.match(/\b(\d{1,2}|one|two|three|four|five|six|both)\b(?:\s+of\s+(?:us|them))?/);
-      if (/\b(we|us|all of us|everyone|everybody|all|whole (family|party|group)|the family|our family)\b/.test(c) && !/\bone of (us|them)\b/.test(c)) {
+      // explicit scope words win: "for one", "one of them", "for both", "for all"
+      if (/\bfor (just |only )?one\b|\bone of (us|them)\b|\bonly one\b|\bone (is|has)\b|\bone person\b/.test(c)) {
+        n = 1;
+      } else if (/\bfor (the )?(both|two of us)\b|\bboth\b/.test(c)) {
+        n = 2;
+      } else if (/\bfor (all|everyone|everybody)\b|\ball of (us|them)\b/.test(c)) {
+        n = partySize;
+      } else if (/\b(we|us|all of us|everyone|everybody|all|whole (family|party|group)|the family|our family)\b/.test(c) && !/\bone of (us|them)\b/.test(c)) {
         n = partySize;
       } else if (/\bboth\b|\b(and i|i and|me and|and me|and myself)\b/.test(c)) {
         n = /\b(and i|i and|me and|and me)\b/.test(c) ? Math.max(2, (c.match(/\band\b/g) ?? []).length + 1) : 2;
@@ -178,14 +208,47 @@ export function extractDietary(text: string, partySize: number): string[] {
   return out.slice(0, Math.max(1, partySize));
 }
 
+/** Harmless phrases containing "no"/"not" - removed before the decline test. */
+const BENIGN_IDIOM_RE =
+  /\b(no worries|no problems?|not a problem|no doubt|no issues?|no dietary (requirements?|restrictions?|needs|preferences?)|no (food )?(restrictions?|allerg(y|ies)|preferences?|requirements?))\b/g;
+/** Negative-sounding phrases that mean "I'm coming". */
+const ATTEND_IDIOM_RE = /\b(won'?t|will not|wouldn'?t|would not) miss (it|this|that)\b|\bwouldn'?t miss\b|\bcan'?t wait\b|\bcannot wait\b/g;
+/** Clear declines the general decline pattern misses. */
+const STRONG_DECLINE_RE =
+  /^(no|nope|nah|pass)\b|\b(absolutely|definitely|certainly|of course|surely) not\b|\bthanks?,? but no\b|\bno,? thanks?\b|\bno thank you\b|\bi'?m afraid (i can'?t|i cannot|not|i won'?t)\b|\bwish i could\b|\bunfortunately\b|\bsadly\b/;
+const COMPANION_SUBJECT = new RegExp(
+  `^(?:and |but |though |also )?(?:(?:my|our|her|his|the)\\s+(?:\\w+\\s)?(?:${RELATION.slice(1, -1)}|${RELATION_PLURAL.slice(1, -1)})|she|he|they)\\b`,
+);
+const COMPANION_DOUBT = new RegExp(
+  `\\b(?:not sure|unsure|don'?t know|no idea)\\s+(?:about|if|whether)\\s+(?:my|our|her|his|the)\\s+(?:\\w+\\s)?(?:${RELATION.slice(1, -1)}|${RELATION_PLURAL.slice(1, -1)})\\b`,
+);
+
+/** Remove clauses about companions ("my wife can't come", "not sure about my wife") so they don't decide the guest's own intent. */
+function guestOnlyText(lower: string): string {
+  let out = lower;
+  for (const clause of lower.split(/[.;!\n,]|\bbut\b|\bthough\b|\bhowever\b|\balthough\b/)) {
+    const c = clause.trim();
+    if (!c) continue;
+    if (COMPANION_SUBJECT.test(c) || COMPANION_DOUBT.test(c)) out = out.replace(clause, " ");
+  }
+  return out;
+}
+
 export function rulesInterpret(text: string): Interpretation {
   const t = (text ?? "").trim();
   const lower = t.toLowerCase();
   const dnc = OPT_OUT_RE.test(lower);
-  const startsYes = /^\s*(yes|yep|yeah|yup|sure|absolutely|definitely|count me in|i'?m in|i'?ll be there|will be there|coming|attending|confirmed)\b/i.test(lower);
-  const unclear = UNCLEAR_RE.test(lower);
-  const declined = DECLINE_RE.test(lower);
-  const attend = ATTEND_RE.test(lower);
+  // what the guest says about themselves, with harmless idioms removed
+  const g = guestOnlyText(lower).replace(BENIGN_IDIOM_RE, " ").replace(/^[\s,.;:!-]+/, "").trim();
+  const idiomAttend = new RegExp(ATTEND_IDIOM_RE.source).test(g);
+  const gd = g.replace(ATTEND_IDIOM_RE, " ").replace(/\b(absolutely|definitely|certainly|of course|surely) not\b/g, (m) => m.replace(/^\w+/, "x"));
+  const strongDecline = STRONG_DECLINE_RE.test(g);
+  // a clear opening "yes" (never "absolutely not") or "won't miss it" beats soft decline words like "unfortunately"
+  const startsYes =
+    idiomAttend || /^(yes|yep|yeah|yup|sure|absolutely|definitely|count me in|i'?m in|i'?ll be there|will be there|coming|attending|confirmed)\b(?!\s+not\b)/.test(g);
+  const unclear = UNCLEAR_RE.test(g);
+  const declined = strongDecline || DECLINE_RE.test(gd);
+  const attend = idiomAttend || ATTEND_RE.test(gd);
 
   let intent: Intent;
   let reason: string;

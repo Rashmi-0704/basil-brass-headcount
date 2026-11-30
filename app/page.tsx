@@ -33,11 +33,11 @@ const SAMPLES = [
 const STEPS = [
   { icon: Icon.Upload, title: "Upload the guest list", text: "One .xlsx per event: a Guests sheet and an Event sheet. The file is checked first, and if anything's wrong, nothing goes to guests." },
   { icon: Icon.Mail, title: "Guests are emailed", text: "Everyone is invited once. Non-repliers get up to 2 reminders. Unclear replies get exactly one clarifying question." },
-  { icon: Icon.Sparkle, title: "AI reads the replies", text: "Gemini works out who's coming, how many they're bringing, and each person's dietary needs from replies like “will bring my wife, both veg”." },
+  { icon: Icon.Sparkle, title: "Replies are read", text: "Who's coming, how many they're bringing, and each person's dietary needs, from replies like “will bring my wife, both veg”. Read by Gemini when an API key is configured, with a keyword-rules fallback. Results show which one was used." },
   { icon: Icon.Chair, title: "Seats, then one email", text: "VIPs are seated first, then everyone else by reply order, never above capacity. The host gets one Final headcount email." },
 ];
 
-const LOADING = ["Checking the guest list…", "Emailing guests…", "Reading replies with AI…", "Running the RSVP clock…", "Seating guests…"];
+const LOADING = ["Checking the guest list…", "Emailing guests…", "Reading guest replies…", "Running the RSVP clock…", "Seating guests…"];
 
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
@@ -369,7 +369,7 @@ export default function Home() {
         {ok && <SuccessView result={ok} />}
 
         <section id="how" className="section sr">
-          <SectionTitle eyebrow="How it works" title="From spreadsheet to a headcount you can trust" sub="Every rule in the brief is enforced by code. AI is only used to read what guests write." />
+          <SectionTitle eyebrow="How it works" title="From spreadsheet to a headcount you can trust" sub="Every rule in the brief is enforced by code. Only reading what guests write uses AI (Gemini, when configured), with keyword rules as the fallback." />
           <div className="steps">
             {STEPS.map((s, i) => (
               <div className="step sr-item" key={s.title}>

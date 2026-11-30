@@ -303,6 +303,7 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
       }
     }
     if (s.dnc && status !== "DECLINED") note += " Asked not to be contacted.";
+    if (g.vip && status === "DECLINED" && (s.state === "awaiting" || s.state === "unclear")) note += " VIP - not counted; host escalated.";
     return {
       guest_id: g.guest_id,
       name: g.name,
@@ -323,7 +324,28 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
   // ---- Close: escalations ----
   const escalations: Email[] = [];
   for (const r of results) {
-    if (!(r.vip && r.status === "NO_REPLY")) continue;
+    if (!r.vip) continue;
+    const s = st.get(r.guest_id)!;
+    const who = `VIP guest ${r.guest_id}${r.name ? ` (${r.name}, ${r.email})` : ` (${r.email})`}`;
+    let lines: string[];
+    if (r.status === "NO_REPLY") {
+      lines = [
+        `${who} has not replied to the invitation for ${event.event_name} and the RSVP window has now closed.`,
+        `They received the invitation and ${r.reminders_sent} reminder${r.reminders_sent === 1 ? "" : "s"}.`,
+      ];
+    } else if (r.status === "DECLINED" && (s.state === "awaiting" || s.state === "unclear")) {
+      // replied, but never gave a clear answer (a clear decline or opt-out is NOT escalated)
+      const last = s.replies.filter((x) => x.intent !== "ignored").at(-1);
+      lines = [
+        `${who} replied to the invitation for ${event.event_name} but never gave a clear answer before the RSVP window closed.`,
+        ...(last ? [`Their last reply (minute ${fmtMin(last.minute)}): "${last.text.slice(0, 300)}"`] : []),
+        s.clarSent
+          ? `We sent them one clarification email${s.state === "awaiting" ? " and they did not answer it" : " and their answer was still unclear"}.`
+          : "They asked not to be contacted, so no clarification email was sent.",
+      ];
+    } else {
+      continue;
+    }
     send(
       window,
       event.host_email,
@@ -331,8 +353,7 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
       [
         "Hello,",
         "",
-        `VIP guest ${r.guest_id}${r.name ? ` (${r.name}, ${r.email})` : ` (${r.email})`} has not replied to the invitation for ${event.event_name} and the RSVP window has now closed.`,
-        `They received the invitation and ${r.reminders_sent} reminder${r.reminders_sent === 1 ? "" : "s"}.`,
+        ...lines,
         "",
         "They are NOT counted in the final headcount. This is your call: contact them directly if you want to hold a seat.",
         "",
