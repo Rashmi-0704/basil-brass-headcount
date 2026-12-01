@@ -22,6 +22,7 @@ export async function GET() {
       runs.push(runSummary(r));
       await persist(r); // index it for next time
     }
+    runs.sort((a, b) => b.created_at.localeCompare(a.created_at));
     return json({ ok: true, runs });
   } catch (e) {
     return json({ ok: false, error: "STORAGE_ERROR", message: e instanceof Error ? e.message : String(e), runs: [] }, 500);
