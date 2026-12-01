@@ -8,6 +8,7 @@ import { Icon, IssueList, MailCard, StatusPill, typeLabel } from "./ui";
 import { SeatMap } from "./SeatMap";
 import { failsafe } from "./motion";
 import { Timeline } from "./Timeline";
+import { AttentionCard } from "./Attention";
 
 export type ApiError = {
   ok: false;
@@ -177,6 +178,8 @@ export function SuccessView({ result }: { result: SimulationResult }) {
           </div>
         ))}
       </div>
+
+      <AttentionCard result={result} />
 
       {result.warnings.length > 0 && (
         <details className="card card-warn reveal">

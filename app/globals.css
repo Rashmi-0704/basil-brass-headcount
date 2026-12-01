@@ -585,3 +585,27 @@ button.grow:hover { background: var(--surface-2); }
 .devbox[open] > summary { margin-bottom: 10px; }
 .devbox .api { margin-top: 12px; }
 @media (max-width: 720px) { .nav-links .btn { display: inline-flex; } }
+
+/* Needs your attention */
+.attention .card-title { margin-bottom: 12px; }
+.attn-count {
+  margin-left: auto; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px;
+  background: var(--basil-soft); color: var(--basil);
+}
+.attn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.attn {
+  display: grid; grid-template-columns: 10px 1fr; gap: 12px; align-items: start; padding: 12px 14px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-solid);
+}
+.attn strong { font-size: 14.5px; }
+.attn p { margin: 6px 0 0; }
+.attn-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+.attn-bad { border-left: 3px solid var(--red); }
+.attn-bad .attn-dot { background: var(--red); }
+.attn-warn { border-left: 3px solid var(--amber); }
+.attn-warn .attn-dot { background: var(--amber); }
+.attn-info { border-left: 3px solid var(--blue); }
+.attn-info .attn-dot { background: var(--blue); }
+.attn-who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.attn-tag { font-size: 12.5px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.file-chip .muted.small { white-space: nowrap; flex: none; }

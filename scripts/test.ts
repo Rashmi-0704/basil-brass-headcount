@@ -308,6 +308,30 @@ section("VIP escalations");
 }
 
 // ---------------------------------------------------------------------------
+section("Changing answers");
+{
+  const r = okR(
+    await runJson({
+      guests: [G("Y1"), G("Y2"), G("Y3"), G("Y4")],
+      event: EV({ venue_capacity: 2 }),
+      replies: [
+        { guest_id: "Y1", minutes_after_start: 2, reply: "Yes, I'll be there" },
+        { guest_id: "Y1", minutes_after_start: 10, reply: "maybe, let me check" },
+        { guest_id: "Y2", minutes_after_start: 3, reply: "Yes, I'll be there" },
+        { guest_id: "Y2", minutes_after_start: 5, reply: "Sorry, can't make it" },
+        { guest_id: "Y3", minutes_after_start: 4, reply: "Yes, I'll be there" },
+        { guest_id: "Y2", minutes_after_start: 30, reply: "Actually yes, I can come" },
+      ],
+    }),
+  );
+  const clar = (id: string) => r.emails.filter((e) => e.type === "clarification" && e.guest_id === id).length;
+  check("yes then unclear: keeps ATTENDING", line(r, "Y1") === "Y1 | ATTENDING | 1", line(r, "Y1"));
+  check("yes then unclear: no clarification email", clar("Y1") === 0, clar("Y1"));
+  check("yes→no→yes: re-queued behind earlier yes (waitlisted)", line(r, "Y2") === "Y2 | WAITLISTED | 0", line(r, "Y2"));
+  check("yes→no→yes: Y3 who replied before the change keeps seat", line(r, "Y3") === "Y3 | ATTENDING | 1", line(r, "Y3"));
+}
+
+// ---------------------------------------------------------------------------
 section("Keyword rules + dietary normaliser");
 const cases: Array<[string, string, number, string[]]> = [
   ["Yes, I'll be there and will bring my wife. We're both vegetarian.", "attending", 1, ["Vegetarian", "Vegetarian"]],

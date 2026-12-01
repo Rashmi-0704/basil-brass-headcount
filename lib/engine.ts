@@ -193,17 +193,23 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
         rec.handling = "Declined - will not be emailed again.";
         break;
       case "attending":
+        // Queue position = when they (most recently) became attending. Updating
+        // party size while already attending keeps their place.
+        if (s.state !== "attending") s.attendKey = [r.minute, r.order];
         s.state = "attending";
         s.lastStateMinute = r.minute;
         s.plus_ones = interp.plus_ones;
         s.dietary = interp.dietary;
-        if (!s.attendKey) s.attendKey = [r.minute, r.order];
         rec.handling = `Attending with ${interp.plus_ones} extra (party of ${1 + interp.plus_ones}).`;
         break;
       case "unclear":
       default:
         if (s.state === "declined" || s.state === "opt_out") {
           rec.handling = "Already declined / opted out - unclear follow-up ignored.";
+          break;
+        }
+        if (s.state === "attending") {
+          rec.handling = "Unclear follow-up after a clear yes - keeping their earlier answer (attending).";
           break;
         }
         s.lastStateMinute = r.minute;

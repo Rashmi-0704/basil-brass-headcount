@@ -196,8 +196,8 @@ export default function Home() {
             </span>
           </h1>
           <p className="hero-sub">
-            Upload the guest list. We email every guest, chase the ones who don't reply, read what they write back, and send the host one
-            reliable headcount with a dietary summary. Nobody on the team has to chase anyone.
+            Upload the guest list and the agent runs the whole RSVP window: invites, reminders, one clarifying question, reading every reply, then
+            seating by the rules. The host gets one reliable headcount with a dietary summary, and nobody on the team chases anyone.
           </p>
         </div>
         <div className="hero-extra">
