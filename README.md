@@ -160,7 +160,7 @@ Without Gmail credentials it runs in **dry-run** mode (emails are recorded on th
 Redeploy after adding variables.
 
 - **Storage:** with no database configured, each event is saved as a small message in a hidden Gmail label, `Basil-Brass-Data`, in the same account. To use a database instead, connect Neon or Supabase (`POSTGRES_URL` / `DATABASE_URL`, a `bb_kv` table is created automatically) or Upstash Redis (`KV_REST_API_URL` / `KV_REST_API_TOKEN`); the app picks Redis, then Postgres, then Gmail.
-- **Timer:** the dashboard runs the timer every 15 seconds while it is open. To keep events moving with the page closed, point any free cron service (e.g. cron-job.org) at `/api/live/tick` every minute.
+- **Timer:** the dashboard runs the timer every 15 seconds while it is open. `vercel.json` adds a daily Vercel Cron at 03:00 UTC as a safety net that closes any event left open (the Hobby plan allows only daily crons). For minute-by-minute timing with the page closed, point any free cron service (e.g. cron-job.org) at `/api/live/tick` every minute.
 - **Optional:** `RESEND_API_KEY` + `RESEND_FROM` send through Resend instead of Gmail SMTP (replies are still read from Gmail).
 
 **Demo tip:** use plus-addresses of your own Gmail as guests (`you+neha@gmail.com`, `you+arjun@gmail.com`, ...): they all arrive in your inbox and you can reply as each guest. `public/samples/07_live_demo_template.xlsx` has gap 2 min and window 6 min.
