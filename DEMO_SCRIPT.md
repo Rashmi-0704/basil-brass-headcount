@@ -1,4 +1,4 @@
-# Demo script (≈5 minutes)
+# Demo script (≈5½ minutes)
 
 ## Before you record
 
@@ -22,7 +22,8 @@
 | 5 | 2:10–2:40 | **Custom run**: switch on "Type them here", add `G001 · 5 · Yes, coming with my wife and our two kids, the kids are allergic to peanuts`, upload the template, **Get the headcount** | **4 seats**, **Nut allergy: 2**: dietary needs are counted per person, not per party. |
 | 6 | 2:40–4:10 | **Live email** tab: the *What's connected* panel (Gmail connected, storage, Gemini), upload your edited `07_live_demo_template.xlsx` → **Send invitations** | Real emails from your Gmail. Then, from your inbox, reply as: **Priya** "Yes! Coming with two friends." → **Neha** (VIP) "Yes, with my husband. He's vegetarian." → **Rohan** "Maybe, let me check" → **Kavita** "Please stop emailing me." → after Rohan's clarification email arrives, **Rohan** "Sorry, I can't make it after all." Leave **Arjun** (VIP) silent. Show replies appearing on the dashboard with Gemini's reading, the clarification to Rohan, reminders to Arjun at 2 and 4 minutes, and the countdown. |
 | 7 | 4:10–4:30 | At 6 minutes (or **Close RSVPs now**): the Final headcount in your inbox | Neha seated first as a VIP (2 seats); Priya replied first but her party of 3 no longer fits in 4 seats → waitlist email; `[EV-07] ESCALATION [G004]` for Arjun. Final headcount: `G001 \| ATTENDING \| 2`, `G002 \| DECLINED \| 0`, `G003 \| WAITLISTED \| 0`, `G004 \| NO_REPLY \| 0`, `G005 \| DECLINED \| 0`, `Total headcount (including plus-ones): 2`, `Vegetarian: 1`. |
-| 8 | 4:30–4:45 | **Demo** tab → **Guest without email** → **Run**, then **No host email** | Red banner; the error names the guest and row; host notification `[EV-05] Guest list problem - nothing sent to guests`; with no host email the error stays on screen. Zero guest emails. |
-| 9 | 4:45–5:00 | (Optional) terminal `curl -F file=@02_full_scenario_with_replies.xlsx https://basil-brass-rsvp-headcount.vercel.app/api/process`; then the GitHub repo and the Vercel deployment | Same engine as an API: JSON out, which is what the grading script uses. Public repo; Vercel deploys from it (same commit). |
+| 7b | 4:30–4:50 | **Catering planner** on the Live email page, then **Cancel seat** on Neha → **Promote** Priya | Planner: seated, free seats, dietary, suggested guarantee, **Download CSV**. Neha cancels → 4 seats free → Priya's party of 3 now fits → Promote. Gmail: Priya gets "Good news: you're confirmed", the host gets `[EV-07] Final headcount (updated)` with `G003 \| ATTENDING \| 3`. |
+| 8 | 4:50–5:05 | **Demo** tab → **Guest without email** → **Run**, then **No host email** | Red banner; the error names the guest and row; host notification `[EV-05] Guest list problem - nothing sent to guests`; with no host email the error stays on screen. Zero guest emails. |
+| 9 | 5:05–5:20 | (Optional) terminal `curl -F file=@02_full_scenario_with_replies.xlsx https://basil-brass-rsvp-headcount.vercel.app/api/process`; then the GitHub repo and the Vercel deployment | Same engine as an API: JSON out, which is what the grading script uses. Public repo; Vercel deploys from it (same commit). |
 
 **After recording:** upload the video as "Anyone with the link can view" (or Unlisted on YouTube) and open it in a private window to check.

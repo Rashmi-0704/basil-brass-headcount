@@ -1,4 +1,4 @@
-# Voiceover script (≈5 minutes)
+# Voiceover script (≈5½ minutes)
 
 > Read at a relaxed pace (~140 words a minute). **[Brackets]** are on-screen actions. Start the live run (section 6) about a minute before you reach it.
 
@@ -42,10 +42,14 @@
 **[At six minutes, or click Close RSVPs now. Open the Final headcount email in Gmail.]**
 "When the window closes, the rules decide the seats. Neha is seated first because she's a VIP. Priya replied first, but her party of three no longer fits in four seats, so she gets a waitlist email. Arjun is escalated to the host. And here's the one Final headcount email: Neha attending with two, the others declined, waitlisted or no reply, total two, one vegetarian."
 
-**4:30 – 4:45 · Bad files**
+**4:30 – 4:50 · After the window: host tools**
+**[Scroll to the Catering planner. Click Download CSV. Then Cancel seat on Neha, Promote on Priya; switch to Gmail.]**
+"The catering planner gives the host the numbers for the caterer: seated guests, free seats, dietary needs and a suggested guarantee, and it downloads as a spreadsheet. Plans change, so after RSVPs close the host can still adjust. Say Neha can't come after all: I cancel her seat. Now Priya's party of three fits, so I promote her. Priya gets a confirmation email, and the host gets an updated headcount in exactly the same format."
+
+**4:50 – 5:05 · Bad files**
 **[Demo tab → "Guest without email" → Run; then "No host email" → Run.]**
 "Bad files are caught before anything goes out. A guest with no email: the error names the guest and the row, and the host gets a 'Guest list problem – nothing sent to guests' email. With no host email there's nobody to tell, so the error stays on screen. Either way, zero emails go to guests."
 
-**4:45 – 5:00 · Close**
+**5:05 – 5:20 · Close**
 **[Optional curl; then the GitHub repo and the Vercel deployment.]**
 "The same engine is available as an API that returns the headcount as JSON, which is what an automated test uses. The code is in a public GitHub repo, and Vercel deploys straight from it. Upload the guest list, and the headcount is right."
