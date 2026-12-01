@@ -40,6 +40,30 @@ function parserOf(run: LiveRun): { parser: Parser; model: string | null; note?: 
   return { parser: "gemini", model: ai[ai.length - 1].model, note: `${run.replies.length - ai.length} of ${run.replies.length} replies were read by the keyword-rules fallback.` };
 }
 
+/** The small record shown in the events list. */
+export function summaryOf(run: LiveRun, nowMs = Date.now()) {
+  const r = compute(run);
+  return {
+    id: run.id,
+    event_id: run.roster.event.event_id,
+    event_name: run.roster.event.event_name,
+    status: run.status,
+    guest_count: run.roster.guests.length,
+    created_at: run.created_at,
+    closes_at: new Date(closesAtMs(run)).toISOString(),
+    reply_count: run.replies.length,
+    emails_sent: run.sent.filter((s) => s.ok).length,
+    headcount: r.summary.total_headcount,
+    capacity: r.summary.capacity,
+    now_minute: minuteNow(run, nowMs),
+  };
+}
+
+/** Save the run and its list summary. */
+export async function persist(run: LiveRun): Promise<void> {
+  await saveRun(run, summaryOf(run));
+}
+
 /** What the rules say right now, given the replies received so far (and any host changes after close). */
 export function compute(run: LiveRun): SimulationResult {
   return applyAdjustments(run, computeRules(run));
@@ -146,7 +170,7 @@ export async function hostAdjust(run: LiveRun, action: "cancel" | "promote", gue
     `[${ev.event_id}] Final headcount (updated)`,
     [`Change: the host ${what}.`, "", after.final_headcount.body].join("\n"),
   );
-  await saveRun(run);
+  await persist(run);
   return { ok: true };
 }
 
@@ -299,9 +323,9 @@ export async function startFromRaw(raw: RawRoster, nowMs = Date.now()): Promise<
     "info",
     `Guest list accepted: ${run.roster.guests.length} guests, ${run.roster.event.venue_capacity} seats. RSVPs close in ${run.roster.event.rsvp_window_minutes} min.`,
   );
-  await saveRun(run); // saved before any email goes out, so a timeout never loses the run
+  await persist(run); // saved before any email goes out, so a timeout never loses the run
   const out = await advance(run, nowMs);
-  await saveRun(run);
+  await persist(run);
   return { ok: true, run, ...out };
 }
 
@@ -441,10 +465,10 @@ export async function tick(
     } catch (e) {
       log(run, "error", `Tick failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-    await saveRun(run);
+    await persist(run);
     touched.delete(run);
   }
-  for (const r of touched) await saveRun(r);
+  for (const r of touched) await persist(r);
   return summary;
 }
 
@@ -453,7 +477,7 @@ export async function closeNow(run: LiveRun, nowMs = Date.now()) {
   run.closed_minute = Math.min(run.roster.event.rsvp_window_minutes, minuteNow(run, nowMs));
   log(run, "info", `Host closed the RSVP window early at minute ${run.closed_minute.toFixed(1)}.`);
   const out = await advance(run, nowMs);
-  await saveRun(run);
+  await persist(run);
   return out;
 }
 

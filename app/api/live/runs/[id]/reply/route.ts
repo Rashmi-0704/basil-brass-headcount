@@ -1,5 +1,6 @@
 import { addReply, advance } from "@/lib/live/live.ts";
-import { getRun, saveRun } from "@/lib/live/store.ts";
+import { getRun } from "@/lib/live/store.ts";
+import { persist } from "@/lib/live/live.ts";
 import { runView } from "@/lib/live/view.ts";
 import { fail, json } from "@/lib/live/http.ts";
 
@@ -18,6 +19,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const reply = await addReply(run, body.guest_id, body.text, new Date(), "manual");
   if (!reply) return fail(400, "UNKNOWN_GUEST", `No guest ${body.guest_id} in this event.`);
   await advance(run);
-  await saveRun(run);
+  await persist(run);
   return json({ ok: true, reply, run: runView(run) });
 }

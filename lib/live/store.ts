@@ -140,11 +140,32 @@ const K = {
   recent: "bb:live:recent",
   lock: "bb:live:tick-lock",
   lastTick: "bb:live:last-tick",
+  summaries: "bb:live:summaries",
 };
 
-export async function saveRun(run: LiveRun): Promise<void> {
+export async function runSummaries<T>(): Promise<Record<string, T>> {
+  return (await backend().get<Record<string, T>>(K.summaries)) ?? {};
+}
+
+export async function recentRunIds(): Promise<string[]> {
+  return (await backend().get<string[]>(K.recent)) ?? [];
+}
+
+/**
+ * Save a run. `summary` (small, for the events list) is kept in one index record so the list
+ * loads with a single read instead of opening every run.
+ */
+export async function saveRun(run: LiveRun, summary?: Record<string, unknown>): Promise<void> {
   const b = backend();
   await b.set(K.run(run.id), run);
+  if (summary) {
+    const idx = (await b.get<Record<string, Record<string, unknown>>>(K.summaries)) ?? {};
+    idx[run.id] = summary;
+    const keep = Object.entries(idx)
+      .sort(([, a], [, z]) => String(z.created_at ?? "").localeCompare(String(a.created_at ?? "")))
+      .slice(0, 25);
+    await b.set(K.summaries, Object.fromEntries(keep));
+  }
   const active = (await b.get<string[]>(K.active)) ?? [];
   const isActive = run.status === "open";
   const nextActive = isActive ? [...new Set([...active, run.id])] : active.filter((x) => x !== run.id);

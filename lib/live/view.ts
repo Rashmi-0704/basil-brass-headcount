@@ -1,24 +1,8 @@
 // What the live dashboard needs about a run, computed on the server.
-import { compute, closesAtMs, minuteNow, windowMinutes } from "./live.ts";
+import { compute, summaryOf, windowMinutes } from "./live.ts";
 import type { LiveRun } from "./types.ts";
 
-export function runSummary(run: LiveRun, nowMs = Date.now()) {
-  const r = compute(run);
-  return {
-    id: run.id,
-    event_id: run.roster.event.event_id,
-    event_name: run.roster.event.event_name,
-    status: run.status,
-    guest_count: run.roster.guests.length,
-    created_at: run.created_at,
-    closes_at: new Date(closesAtMs(run)).toISOString(),
-    reply_count: run.replies.length,
-    emails_sent: run.sent.filter((s) => s.ok).length,
-    headcount: r.summary.total_headcount,
-    capacity: r.summary.capacity,
-    now_minute: minuteNow(run, nowMs),
-  };
-}
+export const runSummary = summaryOf;
 
 export function runView(run: LiveRun, nowMs = Date.now()) {
   const r = compute(run);
