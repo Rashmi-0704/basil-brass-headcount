@@ -64,6 +64,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 export default function LivePage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [runsLoaded, setRunsLoaded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [run, setRun] = useState<RunView | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -75,8 +76,9 @@ export default function LivePage() {
 
   const loadStatus = useCallback(async () => setStatus(await api<Status>("/api/live/status")), []);
   const loadRuns = useCallback(async () => {
-    const r = await api<{ runs: RunSummary[] }>("/api/live/runs");
+    const r = await api<{ runs: RunSummary[] }>("/api/live/runs").catch(() => ({ runs: [] as RunSummary[] }));
     setRuns(r.runs ?? []);
+    setRunsLoaded(true);
     return r.runs ?? [];
   }, []);
   const loadRun = useCallback(async (id: string) => {
@@ -100,9 +102,12 @@ export default function LivePage() {
   // first load
   useEffect(() => {
     loadStatus();
+    // A run named in the URL loads straight away, in parallel with the list.
+    const fromUrl = new URLSearchParams(window.location.search).get("run");
+    if (fromUrl) select(fromUrl);
     loadRuns().then((list) => {
-      const fromUrl = new URLSearchParams(window.location.search).get("run");
-      const pick = fromUrl ?? list.find((r) => r.status === "open")?.id ?? null;
+      if (fromUrl) return;
+      const pick = list.find((r) => r.status === "open")?.id ?? null;
       if (pick) select(pick);
     });
   }, [loadStatus, loadRuns, select]);
@@ -218,7 +223,11 @@ export default function LivePage() {
                   {checking ? <span className="spinner" /> : null} Refresh
                 </button>
               </div>
-              {runs.length === 0 ? (
+              {!runsLoaded ? (
+                <p className="muted small loading-line">
+                  <span className="spinner" /> Loading your events…
+                </p>
+              ) : runs.length === 0 ? (
                 <p className="muted small">No live runs yet.</p>
               ) : (
                 <ul className="run-list">
@@ -247,9 +256,19 @@ export default function LivePage() {
               <RunPanel run={run} now={now} checking={checking} onCheck={checkNow} onChange={setRun} />
             ) : (
               <div className="card empty-run">
-                <Icon.Mail size={28} />
-                <h3>No run selected</h3>
-                <p className="muted">Start a live run, or pick one from the list.</p>
+                {selected ? (
+                  <>
+                    <span className="spinner" />
+                    <h3>Loading the event…</h3>
+                    <p className="muted">Fetching guests, replies and emails.</p>
+                  </>
+                ) : (
+                  <>
+                    <Icon.Mail size={28} />
+                    <h3>No run selected</h3>
+                    <p className="muted">Start a live run, or pick one from the list.</p>
+                  </>
+                )}
               </div>
             )}
           </section>

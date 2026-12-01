@@ -25,6 +25,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .dot-live { animation: none; } }
 .skeleton { color: var(--muted); }
+.loading-line { display: flex; align-items: center; gap: 8px; }
 
 .live-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 980px) { .live-grid { grid-template-columns: 1fr; } }

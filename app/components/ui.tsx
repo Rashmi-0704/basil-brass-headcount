@@ -180,7 +180,7 @@ export function MailCard({ email, tone = "default", title }: { email: Email; ton
         </div>
         <div>
           <dt>Sent</dt>
-          <dd>minute {email.minute}</dd>
+          <dd>minute {Number.isInteger(email.minute) ? email.minute : email.minute.toFixed(1)}</dd>
         </div>
       </dl>
       <pre className="mail-body">{email.body}</pre>
