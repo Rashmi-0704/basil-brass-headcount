@@ -150,15 +150,18 @@ Without Gmail credentials it runs in **dry-run** mode (emails are recorded on th
 
 ### Setup (one time)
 
+**The only required setup is a Gmail account.** It sends the invitations, receives the replies, and stores each live event.
+
 | What | Where | Environment variables |
 |---|---|---|
-| Gmail account for the project, with 2-Step Verification on and an **App Password** | Google Account → Security → App passwords | `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Vercel → Settings → Environment Variables, Production, Sensitive) |
-| *Optional:* Resend for sending (used instead of Gmail SMTP when set). Needs a domain verified in Resend to email anyone other than your own Resend sign-up address. Replies are still read from the Gmail inbox. | resend.com → API Keys, Domains | `RESEND_API_KEY`, `RESEND_FROM` (an address on the verified domain) |
-| Storage so each event is remembered between ticks | Vercel → Storage → Upstash for Redis → connect to this project | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (added automatically) |
-| Scheduler | cron-job.org → new job → `https://<app>/api/live/tick` every 1 minute | none |
+| Gmail with 2-Step Verification on and an **App Password** | Google Account → Security → App passwords | `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Vercel → Settings → Environment Variables, Production, Sensitive) |
 | Reply reader | Google AI Studio | `GEMINI_API_KEY` |
 
-Redeploy after adding variables. The dashboard also runs the tick every 15 seconds while it is open.
+Redeploy after adding variables.
+
+- **Storage:** with no database configured, each event is saved as a small message in a hidden Gmail label, `Basil-Brass-Data`, in the same account. To use a database instead, connect Neon or Supabase (`POSTGRES_URL` / `DATABASE_URL`, a `bb_kv` table is created automatically) or Upstash Redis (`KV_REST_API_URL` / `KV_REST_API_TOKEN`); the app picks Redis, then Postgres, then Gmail.
+- **Timer:** the dashboard runs the timer every 15 seconds while it is open. To keep events moving with the page closed, point any free cron service (e.g. cron-job.org) at `/api/live/tick` every minute.
+- **Optional:** `RESEND_API_KEY` + `RESEND_FROM` send through Resend instead of Gmail SMTP (replies are still read from Gmail).
 
 **Demo tip:** use plus-addresses of your own Gmail as guests (`you+neha@gmail.com`, `you+arjun@gmail.com`, ...): they all arrive in your inbox and you can reply as each guest. `public/samples/07_live_demo_template.xlsx` has gap 2 min and window 6 min.
 

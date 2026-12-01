@@ -60,6 +60,9 @@ export async function processInbox(since: Date, handler: (m: InboundMessage) => 
     logger: false,
     socketTimeout: 30_000,
   });
+  client.on("error", () => {
+    /* reported through the try/catch below; never crash the function */
+  });
   let checked = 0;
   let accepted = 0;
   try {

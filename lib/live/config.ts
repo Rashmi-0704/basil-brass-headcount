@@ -32,5 +32,20 @@ export function redisConfig(): { url: string; token: string } | null {
   return url && token ? { url, token } : null;
 }
 
+/** Postgres connection string: Neon (DATABASE_URL / POSTGRES_URL) or Supabase (POSTGRES_URL). */
+export function postgresUrl(): string | null {
+  return env("POSTGRES_URL", "DATABASE_URL", "postgres_url", "database_url") || null;
+}
+
+export type StorageKind = "redis" | "postgres" | "gmail" | "memory";
+
+/** Which store live runs use: Redis, then Postgres, then a hidden label in the Gmail account, then memory. */
+export function storageKind(): StorageKind {
+  if (redisConfig()) return "redis";
+  if (postgresUrl()) return "postgres";
+  if (mailConfig()) return "gmail";
+  return "memory";
+}
+
 /** True on Vercel, where each request may run on a different instance (memory is not shared). */
 export const onServerless = (): boolean => !!process.env.VERCEL;

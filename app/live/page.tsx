@@ -9,7 +9,7 @@ import { Backdrop, SiteFooter, SiteNav } from "../components/SiteNav";
 interface Status {
   sending: { provider: "resend" | "gmail" | "dry-run"; from: string | null };
   mail: { connected: boolean; address: string | null };
-  storage: { kind: "redis" | "memory"; durable: boolean };
+  storage: { kind: "redis" | "postgres" | "gmail" | "memory"; durable: boolean; error?: string | null };
   ai: { gemini: boolean };
   last_tick: { at: string; inbox: { checked: number; matched: number; error?: string } | null; emails_sent: number } | null;
   tick_url: string;
@@ -280,38 +280,35 @@ function Connections({ status }: { status: Status | null }) {
         <Icon.Shield size={18} /> What&apos;s connected
       </div>
       <div className="conn-grid">
-        <Row ok={status.sending.provider !== "dry-run"} title="Sending email">
-          {status.sending.provider === "resend" ? (
-            <>
-              Resend, from <b>{status.sending.from}</b>
-              {status.sending.from === "onboarding@resend.dev" && " (test sender: only delivers to your own Resend sign-up email until you verify a domain)"}
-            </>
-          ) : status.sending.provider === "gmail" ? (
-            <>
-              Gmail, from <b>{status.sending.from}</b>
-            </>
-          ) : (
-            "Not connected: emails are recorded here but not sent (dry run). Add RESEND_API_KEY, or GMAIL_USER + GMAIL_APP_PASSWORD, in Vercel."
-          )}
-        </Row>
-        <Row ok={status.mail.connected} warn title="Reading replies">
+        <Row ok={status.mail.connected} title="Gmail (sends invitations, reads replies)">
           {status.mail.connected ? (
             <>
-              Gmail inbox <b>{status.mail.address}</b>
+              Connected as <b>{status.mail.address}</b>
+              {status.sending.provider === "resend" && <> · sending through Resend</>}
             </>
           ) : (
-            "Not connected: type replies on the dashboard, or add GMAIL_USER + GMAIL_APP_PASSWORD to read them automatically."
+            "Not connected yet: emails are shown here but not sent. Add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel."
           )}
         </Row>
-        <Row ok={status.storage.kind === "redis"} warn={status.storage.durable} title="Storage (remembers each event)">
-          {status.storage.kind === "redis" ? "Upstash Redis connected" : status.storage.durable ? "In memory (fine on this computer only)" : "Not connected: add Upstash Redis in Vercel → Storage"}
+        <Row ok={status.storage.kind !== "memory" && !status.storage.error} warn={status.storage.durable} title="Storage (remembers each event)">
+          {status.storage.error
+            ? `Error: ${status.storage.error}`
+            : status.storage.kind === "gmail"
+              ? 'In your Gmail, hidden label "Basil-Brass-Data"'
+              : status.storage.kind === "postgres"
+                ? "Postgres (Neon / Supabase)"
+                : status.storage.kind === "redis"
+                  ? "Upstash Redis"
+                  : status.storage.durable
+                    ? "In memory (this computer only)"
+                    : "Turns on automatically once Gmail is connected"}
         </Row>
         <Row ok={status.ai.gemini} warn title="Reply reader">
           {status.ai.gemini ? "Google Gemini, with keyword-rules fallback" : "Keyword rules (Gemini key not set)"}
         </Row>
-        <Row ok={tickFresh} warn title="Scheduler (checks every minute)">
-          Last check {ago(t?.at)}
-          {t?.inbox?.error ? ` · inbox error: ${t.inbox.error}` : ""}. cron-job.org should call{" "}
+        <Row ok={tickFresh} warn title="Timer (reminders, closing)">
+          Runs every 15 s while this page is open (keep it open during an event, or point a free cron job at this URL). Last check {ago(t?.at)}
+          {t?.inbox?.error ? ` · inbox error: ${t.inbox.error}` : ""}.
           <span className="tick-url">
             <code>{status.tick_url}</code> <CopyButton text={status.tick_url} label="Copy" />
           </span>
@@ -417,7 +414,7 @@ function RunPanel({
                 {run.status === "open" ? "RSVPs open" : run.closed_early ? "Closed early by host" : "RSVPs closed"}
               </span>
               <span className="chip">
-                <Icon.Mail size={14} /> {run.dry_run ? "Dry run (no email service connected)" : `From ${run.sender ?? "email service"}`}
+                <Icon.Mail size={14} /> {run.dry_run ? "Preview only (Gmail not connected)" : `From ${run.sender ?? "Gmail"}`}
               </span>
               <span className="chip">
                 <Icon.Bell size={14} /> reminders every {run.event.reminder_gap_minutes} min · window {run.window_minutes.toFixed(run.closed_early ? 1 : 0)} min

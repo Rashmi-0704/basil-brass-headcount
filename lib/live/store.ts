@@ -1,20 +1,25 @@
-// Persistence for live runs: Upstash Redis when configured, otherwise process memory (local dev only).
+// Persistence for live runs. In order of preference:
+//   1. Upstash Redis       (KV_REST_API_URL / KV_REST_API_TOKEN)
+//   2. Postgres            (POSTGRES_URL / DATABASE_URL: Neon or Supabase)
+//   3. The Gmail account   (a hidden "Basil-Brass-Data" label; needs nothing beyond GMAIL_USER + GMAIL_APP_PASSWORD)
+//   4. Process memory      (local development only)
 import { Redis } from "@upstash/redis";
-import { redisConfig } from "./config.ts";
+import { postgresUrl, redisConfig, storageKind } from "./config.ts";
+import type { StorageKind } from "./config.ts";
 import type { LiveRun } from "./types.ts";
 
-interface Backend {
-  kind: "redis" | "memory";
+export interface Backend {
+  kind: StorageKind;
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown): Promise<void>;
   del(key: string): Promise<void>;
-  /** Set only if absent, with an expiry. Returns true when the lock was taken. */
+  /** Set only if absent (or expired), with an expiry. Returns true when the lock was taken. */
   setNx(key: string, value: string, seconds: number): Promise<boolean>;
 }
 
 const g = globalThis as unknown as { __bbMem?: Map<string, { v: unknown; exp: number }>; __bbBackend?: Backend };
 
-function memoryBackend(): Backend {
+export function memoryBackend(): Backend {
   const m = (g.__bbMem ??= new Map());
   const live = (k: string) => {
     const e = m.get(k);
@@ -60,11 +65,73 @@ function redisBackend(url: string, token: string): Backend {
   };
 }
 
+function postgresBackend(url: string): Backend {
+  // Loaded lazily so the other modes never need the driver.
+  let ready: Promise<import("postgres").Sql> | null = null;
+  const db = () =>
+    (ready ??= (async () => {
+      const { default: postgres } = await import("postgres");
+      // prepare: false works with Supabase's transaction pooler and Neon's pooled URLs.
+      const sql = postgres(url, { ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require", max: 2, idle_timeout: 20, connect_timeout: 15, prepare: false });
+      await sql`create table if not exists bb_kv (k text primary key, v jsonb not null, exp timestamptz)`;
+      return sql;
+    })().catch((e) => {
+      ready = null;
+      throw e;
+    }));
+  return {
+    kind: "postgres",
+    async get<T>(k: string) {
+      const sql = await db();
+      const rows = await sql<{ v: T }[]>`select v from bb_kv where k = ${k} and (exp is null or exp > now())`;
+      return rows[0]?.v ?? null;
+    },
+    async set(k, v) {
+      const sql = await db();
+      await sql`insert into bb_kv (k, v, exp) values (${k}, ${sql.json(v as never)}, null)
+                on conflict (k) do update set v = excluded.v, exp = null`;
+    },
+    async del(k) {
+      const sql = await db();
+      await sql`delete from bb_kv where k = ${k}`;
+    },
+    async setNx(k, v, s) {
+      const sql = await db();
+      await sql`delete from bb_kv where k = ${k} and exp is not null and exp <= now()`;
+      const rows = await sql`insert into bb_kv (k, v, exp) values (${k}, ${sql.json(v)}, now() + make_interval(secs => ${s}))
+                             on conflict (k) do nothing returning k`;
+      return rows.length > 0;
+    },
+  };
+}
+
 export function backend(): Backend {
   if (g.__bbBackend) return g.__bbBackend;
+  const kind = storageKind();
   const rc = redisConfig();
-  g.__bbBackend = rc ? redisBackend(rc.url, rc.token) : memoryBackend();
+  const pg = postgresUrl();
+  g.__bbBackend =
+    kind === "redis" && rc
+      ? redisBackend(rc.url, rc.token)
+      : kind === "postgres" && pg
+        ? postgresBackend(pg)
+        : kind === "gmail"
+          ? gmailBackendLazy()
+          : memoryBackend();
   return g.__bbBackend;
+}
+
+/** The Gmail store lives in its own module (IMAP); loaded only when used. */
+function gmailBackendLazy(): Backend {
+  let real: Promise<Backend> | null = null;
+  const b = () => (real ??= import("./gmail-store.ts").then((m) => m.gmailBackend()));
+  return {
+    kind: "gmail",
+    get: async <T,>(k: string) => (await b()).get<T>(k),
+    set: async (k, v) => (await b()).set(k, v),
+    del: async (k) => (await b()).del(k),
+    setNx: async (k, v, s) => (await b()).setNx(k, v, s),
+  };
 }
 
 const K = {
@@ -92,14 +159,22 @@ export async function getRun(id: string): Promise<LiveRun | null> {
 
 export async function activeRuns(): Promise<LiveRun[]> {
   const ids = (await backend().get<string[]>(K.active)) ?? [];
-  const runs = await Promise.all(ids.map(getRun));
-  return runs.filter((r): r is LiveRun => !!r);
+  const runs: LiveRun[] = [];
+  for (const id of ids) {
+    const r = await getRun(id);
+    if (r) runs.push(r);
+  }
+  return runs;
 }
 
 export async function recentRuns(): Promise<LiveRun[]> {
   const ids = (await backend().get<string[]>(K.recent)) ?? [];
-  const runs = await Promise.all(ids.map(getRun));
-  return runs.filter((r): r is LiveRun => !!r);
+  const runs: LiveRun[] = [];
+  for (const id of ids) {
+    const r = await getRun(id);
+    if (r) runs.push(r);
+  }
+  return runs;
 }
 
 export async function takeTickLock(seconds = 55): Promise<boolean> {

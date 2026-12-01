@@ -159,5 +159,70 @@ console.log("\n▶ Resend sending (mocked API, fake key)");
   }
 }
 
+console.log("\n▶ Gmail-label storage (fake IMAP server)");
+{
+  const { gmailBackend, DATA_LABEL } = await import("../lib/live/gmail-store.ts");
+  type Msg = { uid: number; raw: string; box: string };
+  class FakeImap {
+    usable = true;
+    msgs: Msg[] = [];
+    next = 1;
+    mailbox = { exists: 0 };
+    private sync() {
+      this.mailbox = { exists: this.msgs.filter((m) => m.box === DATA_LABEL).length };
+    }
+    async getMailboxLock() {
+      return { release() {} };
+    }
+    async *fetch() {
+      for (const m of this.msgs.filter((x) => x.box === DATA_LABEL)) yield { uid: m.uid, envelope: { subject: /^Subject: (.*)$/m.exec(m.raw)![1] } };
+    }
+    async fetchOne(uid: string) {
+      const m = this.msgs.find((x) => x.uid === Number(uid) && x.box === DATA_LABEL);
+      return m ? { source: Buffer.from(m.raw) } : false;
+    }
+    async append(box: string, raw: string) {
+      this.msgs.push({ uid: this.next++, raw, box });
+      this.sync();
+    }
+    async messageMove(range: string, dest: string) {
+      for (const u of range.split(",")) {
+        const m = this.msgs.find((x) => x.uid === Number(u));
+        if (m) m.box = dest;
+      }
+      this.sync();
+    }
+    async logout() {}
+  }
+  const fake = new FakeImap();
+  const G = globalThis as unknown as { __bbGmailStore?: unknown; __bbBackend?: unknown };
+  G.__bbGmailStore = { client: fake, chain: Promise.resolve() };
+  const b = gmailBackend();
+  await b.set("a", { hello: "world", n: 1 });
+  check("set + get round trip", JSON.stringify(await b.get("a")) === '{"hello":"world","n":1}');
+  await b.set("a", { n: 2 });
+  check("overwrite keeps one live copy, old one moved to Trash", fake.mailbox.exists === 1 && fake.msgs.filter((m) => m.box === "[Gmail]/Trash").length === 1);
+  check("get returns newest", JSON.stringify(await b.get("a")) === '{"n":2}');
+  check("missing key is null", (await b.get("nope")) === null);
+  check("lock taken once", (await b.setNx("lock", "x", 60)) === true && (await b.setNx("lock", "y", 60)) === false);
+  await b.del("lock");
+  check("lock free after delete", (await b.setNx("lock", "z", 60)) === true);
+  check("expired lock can be retaken", (await b.setNx("short", "1", -1)) === true && (await b.setNx("short", "2", 60)) === true);
+  const big = { text: "é ✓ ".repeat(5000) };
+  await b.set("big", big);
+  check("large unicode value survives base64 lines", JSON.stringify(await b.get("big")) === JSON.stringify(big));
+
+  // A whole live run stored in the Gmail label.
+  G.__bbBackend = b;
+  const s = await startFromRaw(rawFromJson({ guests, event: { ...event, event_id: "EV-G1" } }), T0);
+  if (!s.ok || !("run" in s)) throw new Error("gmail start failed");
+  const stored = await getRun(s.run.id);
+  check("live run saved to and read back from the Gmail label", stored?.id === s.run.id && stored.sent.length === 4);
+  for (const min of [2.1, 4.1, 6.1]) await tick(null, at(min));
+  const closed = await getRun(s.run.id);
+  check("run closes with the Gmail store", closed?.status === "closed" && closed.sent.some((x) => x.type === "final_headcount"));
+  G.__bbBackend = undefined;
+}
+
 console.log(`\n${fail ? "❌" : "✅"} ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -10,7 +10,7 @@ import { runRaw } from "../run.ts";
 import { readWorkbook, validateRoster } from "../roster.ts";
 import type { RawRoster } from "../roster.ts";
 import type { Email, FailureResult, Parser, SimulationResult } from "../types.ts";
-import { onServerless, redisConfig } from "./config.ts";
+import { onServerless, storageKind } from "./config.ts";
 import { parseReplyTag, replyAddress, sendMail, senderAddress } from "./mailer.ts";
 import { activeRuns, backend, getRun, recentRuns, saveRun } from "./store.ts";
 import type { LiveLogEntry, LiveReply, LiveRun, SentRecord } from "./types.ts";
@@ -143,8 +143,8 @@ export type StartOutcome =
   | { ok: false; error: "STORAGE_NOT_CONNECTED"; message: string };
 
 export function storageProblem(): string | null {
-  if (onServerless() && !redisConfig())
-    return "Live mode needs storage to remember each event between checks. Connect Upstash Redis in Vercel (Storage tab), then redeploy.";
+  if (onServerless() && storageKind() === "memory")
+    return "Live mode needs Gmail connected: add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel, then redeploy. Each event is then saved in a hidden label in that Gmail.";
   return null;
 }
 
