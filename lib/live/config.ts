@@ -12,7 +12,8 @@ const env = (...names: string[]): string => {
 export function mailConfig(): { user: string; pass: string } | null {
   const user = env("GMAIL_USER", "gmail_user");
   // Google shows App Passwords as "abcd efgh ijkl mnop"; the spaces are not part of it.
-  const pass = env("GMAIL_APP_PASSWORD", "gmail_app_password").replace(/\s+/g, "");
+  // GOOGLE / GOOGLE_APP_PASSWORD are accepted too: the name this project's variable was saved under.
+  const pass = env("GMAIL_APP_PASSWORD", "gmail_app_password", "GOOGLE_APP_PASSWORD", "GOOGLE").replace(/\s+/g, "");
   return user && pass ? { user, pass } : null;
 }
 
