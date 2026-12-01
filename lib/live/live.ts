@@ -206,8 +206,12 @@ export async function advance(run: LiveRun, nowMs = Date.now()): Promise<{ sent:
   const now = minuteNow(run, nowMs);
   const windowOver = now >= windowMinutes(run);
   const bySent = new Map(run.sent.map((s) => [s.key, s]));
+  // Reminders and clarifications only make sense before RSVPs close. If the timer did not run in time
+  // (no tick while the window was open), they are dropped, never sent after close.
+  const stale = (e: Email) => windowOver && (e.type === "reminder" || e.type === "clarification");
   const due = keyed(result.emails).filter(({ key, email }) => {
     if (!windowOver && email.minute > now + 1e-9) return false;
+    if (stale(email) && !bySent.get(key)) return false;
     const prev = bySent.get(key);
     return !prev || (!prev.ok && prev.attempts < MAX_ATTEMPTS);
   });
@@ -255,8 +259,9 @@ export async function advance(run: LiveRun, nowMs = Date.now()): Promise<{ sent:
   }
 
   if (windowOver) {
-    const pending = keyed(result.emails).some(({ key }) => {
+    const pending = keyed(result.emails).some(({ key, email }) => {
       const s = bySent.get(key);
+      if (!s && stale(email)) return false;
       return !s || (!s.ok && s.attempts < MAX_ATTEMPTS);
     });
     if (!pending) {

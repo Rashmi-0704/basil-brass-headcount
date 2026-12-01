@@ -137,6 +137,18 @@ console.log("\n▶ Host actions after close (cancel / promote)");
   check("not allowed while open", !(await hostAdjust({ ...r3, status: "open" }, "cancel", "G2")).ok);
 }
 
+console.log("\n▶ Late close: no reminders after RSVPs close");
+{
+  const s4 = await startFromRaw(rawFromJson({ guests, event: { ...event, event_id: "EV-L4" } }), T0);
+  if (!s4.ok || !("run" in s4)) throw new Error("start 4 failed");
+  const r4 = s4.run;
+  await addReply(r4, "G2", "maybe", new Date(at(1)), "manual"); // clarification due at minute 1, but no tick ran
+  await advance(r4, at(30)); // first check long after the 6-minute window
+  check("late close sends no reminders", r4.sent.filter((x) => x.type === "reminder").length === 0);
+  check("late close sends no clarification", r4.sent.filter((x) => x.type === "clarification").length === 0);
+  check("late close still sends escalations + Final headcount and closes", r4.status === "closed" && r4.sent.some((x) => x.type === "final_headcount") && r4.sent.filter((x) => x.type === "escalation").length === 2);
+}
+
 console.log("\n▶ Invalid roster in live mode");
 const bad = await startFromRaw(rawFromJson({ guests: [], event }), T0);
 check("invalid roster rejected, nothing sent", !bad.ok && "guests_emailed" in bad && bad.guests_emailed === 0);
