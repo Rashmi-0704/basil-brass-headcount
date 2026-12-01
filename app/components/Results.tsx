@@ -9,6 +9,7 @@ import { SeatMap } from "./SeatMap";
 import { failsafe } from "./motion";
 import { Timeline } from "./Timeline";
 import { AttentionCard } from "./Attention";
+import { CateringPlanner } from "./Catering";
 
 export type ApiError = {
   ok: false;
@@ -180,6 +181,14 @@ export function SuccessView({ result }: { result: SimulationResult }) {
       </div>
 
       <AttentionCard result={result} />
+
+      <CateringPlanner
+        eventId={event.event_id}
+        guests={result.guests}
+        capacity={s.capacity}
+        total={s.total_headcount}
+        dietary={result.final_headcount.dietary}
+      />
 
       {result.warnings.length > 0 && (
         <details className="card card-warn reveal">

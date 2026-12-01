@@ -154,6 +154,8 @@ const TYPE_LABEL: Record<string, string> = {
   escalation: "Escalation",
   final_headcount: "Final headcount",
   roster_problem: "Guest list problem",
+  headcount_update: "Updated headcount",
+  promotion: "Promoted from waitlist",
 };
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;
 

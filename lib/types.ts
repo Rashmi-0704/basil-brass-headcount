@@ -48,7 +48,9 @@ export type EmailType =
   | "waitlist"
   | "escalation"
   | "final_headcount"
-  | "roster_problem";
+  | "roster_problem"
+  | "headcount_update"
+  | "promotion";
 
 export interface Email {
   minute: number;

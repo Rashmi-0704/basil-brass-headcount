@@ -165,6 +165,28 @@ Redeploy after adding variables.
 
 **Demo tip:** use plus-addresses of your own Gmail as guests (`you+neha@gmail.com`, `you+arjun@gmail.com`, ...): they all arrive in your inbox and you can reply as each guest. `public/samples/07_live_demo_template.xlsx` has gap 2 min and window 6 min.
 
+## Host tools (never change the graded emails)
+
+- **Catering planner** (both modes): seated headcount, free seats, dietary breakdown with allergies highlighted, and a suggested caterer guarantee from an adjustable show-up rate. **Download CSV** exports the guest list and totals for Excel.
+- **Cancel a seat / promote from the waitlist** (live mode, after RSVPs close): the host can free a seat or seat the next waitlisted party if it fits. The host gets `[EV-xx] Final headcount (updated)` in the same line format, and a promoted guest gets a confirmation. The original `[EV-xx] Final headcount` email is unchanged.
+- **AI evidence**: every reply shows the AI's reading and the words it based it on, plus whether Gemini or the keyword fallback read it.
+
+## Trust and safety
+
+| Principle | How the app does it |
+|---|---|
+| Predictable | The invitation tells guests about the two reminders and what "no reply" means. Rules (seats, reminders, escalations) are plain code, the same in both modes. |
+| Honest | Each reply shows who read it (Gemini or keyword rules) and why; live mode clearly says "preview only" when no email is connected. |
+| Verifiable | Full outbox / activity log with every email and reply; the Final headcount is shown exactly as sent. |
+| Safe AI | Replies are treated as data, never instructions; AI output is validated and clamped (plus-ones, dietary counts ≤ party size). |
+| Human in the loop | Silent or unclear VIPs are escalated; *Needs your attention* lists what to check; only the host talks to the caterer. |
+| Recoverable | Bad files send nothing to guests; failed emails retry; the host can cancel or promote after close and get an updated headcount. |
+
+## Build vs buy
+
+- **Built:** reading free-text replies safely, the RSVP rules and seating, the host report and the guardrails around them. That is the product.
+- **Rented:** hosting (Vercel), email (the host's Gmail over SMTP/IMAP), the language model (Gemini), storage (a Gmail label by default, or Postgres/Redis). Each can be swapped without touching the rules.
+
 ## Needs your attention panel
 
 After each run the results page lists what a human host should check before calling the caterer: escalated VIPs, allergies among seated guests (by name), guests counted as not attending after an unclear reply, the waitlist in order, late replies that were ignored, and guests who asked not to be emailed. It only reads the result; it never changes the emails or the headcount.

@@ -5,6 +5,7 @@ import type { RosterIssue } from "@/lib/types.ts";
 import type { RunSummary, RunView } from "@/lib/live/view.ts";
 import { CopyButton, Icon, IssueList, MailCard, StatusPill } from "../components/ui";
 import { Backdrop, SiteFooter, SiteNav } from "../components/SiteNav";
+import { CateringPlanner } from "../components/Catering";
 
 interface Status {
   sending: { provider: "resend" | "gmail" | "dry-run"; from: string | null };
@@ -50,6 +51,8 @@ const TYPE_NAME: Record<string, string> = {
   confirmation: "Confirmation",
   waitlist: "Waitlist notice",
   final_headcount: "Final headcount",
+  headcount_update: "Updated headcount",
+  promotion: "Promoted from waitlist",
   roster_problem: "Guest list problem",
 };
 
@@ -360,7 +363,26 @@ function RunPanel({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"reply" | "close" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const final = run.sent.find((s) => s.type === "final_headcount" && s.ok);
+  const final = [...run.sent].reverse().find((s) => (s.type === "final_headcount" || s.type === "headcount_update") && s.ok);
+  const [seatBusy, setSeatBusy] = useState<string | null>(null);
+
+  const seat = async (guest_id: string, action: "cancel" | "promote") => {
+    const g = run.guests.find((x) => x.guest_id === guest_id);
+    const q =
+      action === "cancel"
+        ? `Cancel ${g?.name || guest_id}'s seat? The host gets an updated headcount email.`
+        : `Promote ${g?.name || guest_id} from the waitlist? They get a confirmation email and the host gets an updated headcount.`;
+    if (!window.confirm(q)) return;
+    setSeatBusy(guest_id);
+    const r = await api<{ ok: boolean; run?: RunView; message?: string }>(`/api/live/runs/${encodeURIComponent(run.id)}/seat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guest_id, action }),
+    });
+    setSeatBusy(null);
+    if (r.ok && r.run) onChange(r.run);
+    else window.alert(r.message ?? "Could not change the seat.");
+  };
 
   const feed = useMemo(() => {
     type Item = { at: string; kind: "mail" | "reply" | "info" | "error" | "ignored"; title: string; detail?: string; sub?: string; dry?: boolean; failed?: boolean };
@@ -476,11 +498,20 @@ function RunPanel({
 
       {final && (
         <MailCard
-          email={{ minute: final.minute, at: final.sent_at, to: final.to, subject: final.subject, body: final.body, type: "final_headcount" }}
+          email={{ minute: final.minute, at: final.sent_at, to: final.to, subject: final.subject, body: final.body, type: final.type }}
           tone="primary"
-          title="Final headcount → host"
+          title={final.type === "headcount_update" ? "Updated headcount → host" : "Final headcount → host"}
         />
       )}
+
+      <CateringPlanner
+        eventId={run.event_id}
+        guests={run.guests.map((g) => ({ ...g, replied: g.replies.length > 0 }))}
+        capacity={run.capacity}
+        total={run.headcount}
+        dietary={run.preview_headcount.dietary}
+        open={run.status === "open"}
+      />
 
       <section className="card">
         <div className="card-title">
@@ -518,6 +549,21 @@ function RunPanel({
                         <StatusPill status={g.status} />
                       )}
                       {g.do_not_contact && <div className="muted small">no more emails</div>}
+                      {run.status === "closed" && g.status === "ATTENDING" && (
+                        <button className="btn btn-sm host-btn" disabled={seatBusy === g.guest_id} onClick={() => seat(g.guest_id, "cancel")}>
+                          Cancel seat
+                        </button>
+                      )}
+                      {run.status === "closed" && g.status === "WAITLISTED" && (
+                        <button
+                          className="btn btn-sm btn-primary host-btn"
+                          disabled={seatBusy === g.guest_id || 1 + g.plus_ones > run.capacity - run.headcount}
+                          title={1 + g.plus_ones > run.capacity - run.headcount ? `Needs ${1 + g.plus_ones} seats` : undefined}
+                          onClick={() => seat(g.guest_id, "promote")}
+                        >
+                          Promote
+                        </button>
+                      )}
                     </td>
                     <td className="num">{g.seats}</td>
                     <td className="reply-cell">
@@ -533,6 +579,7 @@ function RunPanel({
                               · {last.parser === "gemini" ? "Gemini" : "rules"} · {clock(last.at)}
                               {last.source === "manual" ? " · typed here" : ""}
                             </span>
+                            {last.interp.reason && <span className="evidence">AI evidence: {last.interp.reason}</span>}
                           </div>
                         </>
                       ) : (

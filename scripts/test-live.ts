@@ -114,6 +114,29 @@ check("no reminders when closed before the first gap", r2.sent.filter((s) => s.t
 check("final headcount has G2 attending 2", /G2 \| ATTENDING \| 2/.test(r2.sent.find((s) => s.type === "final_headcount")?.body ?? ""));
 check("compute() still works on a closed run", compute(r2).final_headcount.total_headcount === 2);
 
+console.log("\n▶ Host actions after close (cancel / promote)");
+{
+  const { hostAdjust } = await import("../lib/live/live.ts");
+  const s3 = await startFromRaw(rawFromJson({ guests, event: { ...event, event_id: "EV-L3", venue_capacity: 3 } }), T0);
+  if (!s3.ok || !("run" in s3)) throw new Error("start 3 failed");
+  const r3 = s3.run;
+  await addReply(r3, "G2", "Yes, coming with my wife", new Date(at(1)), "manual"); // non-VIP first, party of 2
+  await addReply(r3, "G1", "Yes, bringing my husband", new Date(at(2)), "manual"); // VIP, party of 2
+  await closeNow(r3, at(3));
+  check("before: VIP G1 seated, G2 waitlisted", /G1 \| ATTENDING \| 2/.test(compute(r3).final_headcount.body) && /G2 \| WAITLISTED \| 0/.test(compute(r3).final_headcount.body));
+  const tooBig = await hostAdjust(r3, "promote", "G2");
+  check("promote refused when the party does not fit", !tooBig.ok);
+  check("cancel needs a seated guest", !(await hostAdjust(r3, "cancel", "G3")).ok);
+  check("cancel G1 works", (await hostAdjust(r3, "cancel", "G1")).ok && /G1 \| DECLINED \| 0/.test(compute(r3).final_headcount.body));
+  check("promote G2 now fits", (await hostAdjust(r3, "promote", "G2")).ok && /G2 \| ATTENDING \| 2/.test(compute(r3).final_headcount.body));
+  const ups = r3.sent.filter((x) => x.type === "headcount_update");
+  check("updated headcount emailed to host each time", ups.length === 2 && ups.every((u) => u.subject === "[EV-L3] Final headcount (updated)" && u.to === "host@example.com"));
+  check("updated email keeps the exact format", ups[1].body.includes("G2 | ATTENDING | 2\n") && ups[1].body.includes("Total headcount (including plus-ones): 2"));
+  check("promoted guest told", r3.sent.some((x) => x.type === "promotion" && x.guest_id === "G2" && x.subject.startsWith("[EV-L3] ")));
+  check("original Final headcount email unchanged", r3.sent.filter((x) => x.type === "final_headcount").length === 1);
+  check("not allowed while open", !(await hostAdjust({ ...r3, status: "open" }, "cancel", "G2")).ok);
+}
+
 console.log("\n▶ Invalid roster in live mode");
 const bad = await startFromRaw(rawFromJson({ guests: [], event }), T0);
 check("invalid roster rejected, nothing sent", !bad.ok && "guests_emailed" in bad && bad.guests_emailed === 0);

@@ -53,4 +53,12 @@ export interface LiveRun {
   seen_message_ids: string[];
   log: LiveLogEntry[];
   sender: string | null;
+  /** Host changes after RSVPs closed (cancel a seat, promote from the waitlist), applied in order. */
+  adjustments?: HostAdjustment[];
+}
+
+export interface HostAdjustment {
+  guest_id: string;
+  action: "cancel" | "promote";
+  at: string;
 }

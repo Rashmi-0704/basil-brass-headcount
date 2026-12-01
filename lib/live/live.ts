@@ -4,7 +4,7 @@
 // rules schedule at or before "now" that has not been sent yet goes out through Gmail. Because the
 // schedule only depends on replies that have already arrived, replaying is safe, and the subjects,
 // bodies and Final headcount format are identical to the graded instant mode.
-import { simulate } from "../engine.ts";
+import { buildFinalHeadcount, simulate } from "../engine.ts";
 import { interpretReplies } from "../interpret.ts";
 import { runRaw } from "../run.ts";
 import { readWorkbook, validateRoster } from "../roster.ts";
@@ -40,8 +40,117 @@ function parserOf(run: LiveRun): { parser: Parser; model: string | null; note?: 
   return { parser: "gemini", model: ai[ai.length - 1].model, note: `${run.replies.length - ai.length} of ${run.replies.length} replies were read by the keyword-rules fallback.` };
 }
 
-/** What the rules say right now, given the replies received so far. */
+/** What the rules say right now, given the replies received so far (and any host changes after close). */
 export function compute(run: LiveRun): SimulationResult {
+  return applyAdjustments(run, computeRules(run));
+}
+
+/** Host changes after close, applied on top of the rules' result. Emails are not touched here. */
+function applyAdjustments(run: LiveRun, r: SimulationResult): SimulationResult {
+  const adj = run.adjustments ?? [];
+  if (!adj.length) return r;
+  const guests = r.guests.map((g) => ({ ...g }));
+  const cap = r.summary.capacity;
+  for (const a of adj) {
+    const g = guests.find((x) => x.guest_id === a.guest_id);
+    if (!g) continue;
+    const used = guests.reduce((s, x) => s + x.seats, 0);
+    if (a.action === "cancel" && g.status === "ATTENDING") {
+      g.status = "DECLINED";
+      g.seats = 0;
+      g.note = "Seat cancelled by the host after RSVPs closed.";
+    } else if (a.action === "promote" && g.status === "WAITLISTED" && used + 1 + g.plus_ones <= cap) {
+      g.status = "ATTENDING";
+      g.seats = 1 + g.plus_ones;
+      g.note = `Promoted from the waitlist by the host (party of ${g.seats}).`;
+    }
+  }
+  const f = buildFinalHeadcount(guests);
+  const count = (s: string) => guests.filter((x) => x.status === s).length;
+  return {
+    ...r,
+    guests,
+    final_headcount: { ...r.final_headcount, body: f.body, lines: f.lines, total_headcount: f.total, dietary: f.dietary },
+    final_headcount_text: f.body,
+    summary: {
+      ...r.summary,
+      total_headcount: f.total,
+      seats_left: cap - f.total,
+      attending: count("ATTENDING"),
+      declined: count("DECLINED"),
+      waitlisted: count("WAITLISTED"),
+      no_reply: count("NO_REPLY"),
+    },
+  };
+}
+
+/**
+ * After RSVPs close, the host can cancel a seated guest or promote a waitlisted one (if they fit).
+ * Sends the host an updated headcount (same format) and tells a promoted guest their seat is confirmed.
+ */
+export async function hostAdjust(run: LiveRun, action: "cancel" | "promote", guestId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (run.status !== "closed") return { ok: false, error: "RSVPs must be closed first." };
+  const before = compute(run);
+  const g = before.guests.find((x) => x.guest_id === guestId);
+  if (!g) return { ok: false, error: `No guest ${guestId} in this event.` };
+  if (action === "cancel" && g.status !== "ATTENDING") return { ok: false, error: `${guestId} does not have a seat.` };
+  if (action === "promote") {
+    if (g.status !== "WAITLISTED") return { ok: false, error: `${guestId} is not on the waitlist.` };
+    if (1 + g.plus_ones > before.summary.seats_left)
+      return { ok: false, error: `${guestId} needs ${1 + g.plus_ones} seats but only ${before.summary.seats_left} are free.` };
+  }
+  run.adjustments = [...(run.adjustments ?? []), { guest_id: guestId, action, at: new Date().toISOString() }];
+  const after = compute(run);
+  const ev = run.roster.event;
+  const n = run.adjustments.length;
+  const record = async (type: SentRecord["type"], to: string, subject: string, body: string, gid?: string, replyTo?: string) => {
+    const out = await sendMail({ to, subject, text: body, replyTo });
+    run.sent.push({
+      key: `${type}|${gid ?? to}|adj${n}`,
+      type,
+      ...(gid ? { guest_id: gid } : {}),
+      to,
+      subject,
+      body,
+      minute: minuteNow(run),
+      sent_at: new Date().toISOString(),
+      ok: out.ok,
+      dry_run: out.dry_run,
+      attempts: 1,
+      ...(out.error ? { error: out.error } : {}),
+    });
+    if (!out.ok) log(run, "error", `Could not send "${subject}" to ${to}: ${out.error}`);
+  };
+  const what = action === "cancel" ? `cancelled ${guestId}'s seat` : `promoted ${guestId} from the waitlist`;
+  log(run, "info", `Host ${what}. Headcount is now ${after.summary.total_headcount} of ${after.summary.capacity}.`);
+  if (action === "promote" && !g.do_not_contact) {
+    await record(
+      "promotion",
+      g.email,
+      `[${ev.event_id}] Good news: you're confirmed for ${ev.event_name}`,
+      [
+        `Dear ${g.name || "Guest"},`,
+        "",
+        `A seat has opened up at ${ev.event_name}, and you are now CONFIRMED (${1 + g.plus_ones} seat${g.plus_ones ? "s" : ""}).`,
+        "We look forward to seeing you there.",
+        "",
+        "Basil & Brass Events",
+      ].join("\n"),
+      g.guest_id,
+      replyAddress(run.tag, g.guest_id),
+    );
+  }
+  await record(
+    "headcount_update",
+    ev.host_email,
+    `[${ev.event_id}] Final headcount (updated)`,
+    [`Change: the host ${what}.`, "", after.final_headcount.body].join("\n"),
+  );
+  await saveRun(run);
+  return { ok: true };
+}
+
+function computeRules(run: LiveRun): SimulationResult {
   const p = parserOf(run);
   return simulate(
     {

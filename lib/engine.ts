@@ -38,6 +38,21 @@ export interface SimulateOptions {
   warnings?: RosterIssue[];
 }
 
+/** The exact Final headcount body: one line per guest in roster order, total, dietary counts of seated guests. */
+export function buildFinalHeadcount(results: Pick<GuestResult, "guest_id" | "status" | "seats" | "dietary">[]) {
+  const lines = results.map((r) => `${r.guest_id} | ${r.status} | ${r.seats}`);
+  const total = results.reduce((a, r) => a + r.seats, 0);
+  const counts: Record<string, number> = {};
+  for (const r of results) {
+    if (r.status !== "ATTENDING") continue;
+    for (const d of r.dietary) counts[d] = (counts[d] ?? 0) + 1;
+  }
+  const dietary = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+  const dietLines = Object.keys(dietary).length ? Object.entries(dietary).map(([k, v]) => `${k}: ${v}`) : ["None"];
+  const body = [...lines, `Total headcount (including plus-ones): ${total}`, "Dietary requirements:", ...dietLines].join("\n");
+  return { lines, total, dietary, body };
+}
+
 function fmtMin(m: number): string {
   return Number.isInteger(m) ? String(m) : m.toFixed(1);
 }
@@ -98,7 +113,8 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
         "3. Do you or your guests have any dietary requirements (e.g. vegetarian, Jain, vegan, allergies)?",
         "",
         `RSVPs close in ${fmtMin(window)} minutes (${closeTime}).`,
-        "If you would rather not receive emails about this event, just reply and say so.",
+        "If we don't hear from you, we'll send at most two reminders. With no reply by the time RSVPs close, you'll be recorded as \"no reply\" and won't have a seat.",
+        "If you would rather not receive emails about this event, just reply \"stop\".",
         "",
         "Warm regards,",
         "Basil & Brass Events",
@@ -412,18 +428,7 @@ export function simulate(roster: Roster, interpretations: Interpretation[], opts
   }
 
   // ---- Close: final headcount to host ----
-  const lines = results.map((r) => `${r.guest_id} | ${r.status} | ${r.seats}`);
-  const total = results.reduce((a, r) => a + r.seats, 0);
-  const dietaryCounts: Record<string, number> = {};
-  for (const r of results) {
-    if (r.status !== "ATTENDING") continue;
-    for (const d of r.dietary) dietaryCounts[d] = (dietaryCounts[d] ?? 0) + 1;
-  }
-  const dietarySorted = Object.fromEntries(Object.entries(dietaryCounts).sort(([a], [b]) => a.localeCompare(b)));
-  const dietLines = Object.keys(dietarySorted).length
-    ? Object.entries(dietarySorted).map(([k, v]) => `${k}: ${v}`)
-    : ["None"];
-  const body = [...lines, `Total headcount (including plus-ones): ${total}`, "Dietary requirements:", ...dietLines].join("\n");
+  const { lines, total, dietary: dietarySorted, body } = buildFinalHeadcount(results);
   const subject = `${tag} Final headcount`;
   send(window, event.host_email, "Final headcount", body, "final_headcount");
 

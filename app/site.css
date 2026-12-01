@@ -68,4 +68,21 @@
 .demo-section { padding-top: 56px; }
 .sample-live { border-style: dashed; }
 .live-sub { margin: 0; }
+
+/* Catering planner */
+.planner-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 620px) { .planner-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.planner-stats div { padding: 12px 14px; border-radius: 12px; background: var(--surface-solid); border: 1px solid var(--border); display: grid; gap: 2px; }
+.planner-stats b { font-family: var(--font-display-stack); font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.planner-stats span { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.planner-guarantee { background: linear-gradient(160deg, var(--basil-soft), var(--surface-solid)) !important; border-color: color-mix(in srgb, var(--basil) 35%, transparent) !important; }
+.planner-guarantee b { color: var(--basil); }
+.planner-rate { display: grid; gap: 6px; margin: 16px 0 12px; }
+.planner-rate input { width: 100%; accent-color: var(--basil); }
+.planner-diet { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tag-allergy { background: var(--red-soft); color: var(--red); border-color: transparent; font-weight: 600; }
+.planner p { margin: 6px 0 0; }
+.bad-text { color: var(--red); }
+.evidence { display: block; margin-top: 3px; color: var(--muted); font-style: italic; }
+.host-btn { margin-top: 6px; }
 .devbox-open { margin-top: 4px; }
