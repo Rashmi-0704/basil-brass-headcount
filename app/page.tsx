@@ -176,6 +176,7 @@ export default function Home() {
         <div className="nav-links">
           <a href="#how">How it works</a>
           <a href="#samples">Samples</a>
+          <a href="/live">Live email mode</a>
           <a className="btn btn-sm btn-primary" href="#top">
             <Icon.Upload size={15} /> Upload a list
           </a>

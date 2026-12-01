@@ -87,3 +87,15 @@ await write("06_invalid_no_host_email.xlsx", (wb) => {
   addSheet(wb, "Guests", GUEST_HEADERS, tenGuests.slice(0, 3));
   addSheet(wb, "Event", EVENT_HEADERS, [["EV-06", "Product Launch Evening", 50, "", 15, 45]]);
 });
+
+// 7. Live email mode demo: replace YOURNAME with your Gmail name (plus-addresses all land in your inbox)
+await write("07_live_demo_template.xlsx", (wb) => {
+  addSheet(wb, "Guests", GUEST_HEADERS, [
+    ["G001", "Neha Joshi", "YOURNAME+neha@gmail.com", "Yes"],
+    ["G002", "Rohan Mehta", "YOURNAME+rohan@gmail.com", "No"],
+    ["G003", "Priya Kulkarni", "YOURNAME+priya@gmail.com", "No"],
+    ["G004", "Arjun Rao", "YOURNAME+arjun@gmail.com", "Yes"],
+    ["G005", "Kavita Shah", "YOURNAME+kavita@gmail.com", "No"],
+  ]);
+  addSheet(wb, "Event", EVENT_HEADERS, [["EV-07", "Live Demo Dinner", 4, "YOURNAME+host@gmail.com", 2, 6]]);
+});

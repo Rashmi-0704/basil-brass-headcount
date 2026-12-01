@@ -1,0 +1,26 @@
+// Live email mode configuration, read from environment variables.
+// Names are case-sensitive on Vercel, so both the conventional and lower-case spellings are accepted.
+
+const env = (...names: string[]): string => {
+  for (const n of names) {
+    const v = process.env[n]?.trim();
+    if (v) return v;
+  }
+  return "";
+};
+
+export function mailConfig(): { user: string; pass: string } | null {
+  const user = env("GMAIL_USER", "gmail_user");
+  // Google shows App Passwords as "abcd efgh ijkl mnop"; the spaces are not part of it.
+  const pass = env("GMAIL_APP_PASSWORD", "gmail_app_password").replace(/\s+/g, "");
+  return user && pass ? { user, pass } : null;
+}
+
+export function redisConfig(): { url: string; token: string } | null {
+  const url = env("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL", "kv_rest_api_url", "upstash_redis_rest_url");
+  const token = env("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN", "kv_rest_api_token", "upstash_redis_rest_token");
+  return url && token ? { url, token } : null;
+}
+
+/** True on Vercel, where each request may run on a different instance (memory is not shared). */
+export const onServerless = (): boolean => !!process.env.VERCEL;
