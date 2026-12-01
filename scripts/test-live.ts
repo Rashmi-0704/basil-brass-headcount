@@ -128,5 +128,36 @@ check("cleanReply drops signature", cleanReply("Yes coming\n\nSent from my iPhon
 check("cleanReply drops > quotes", cleanReply("No thanks\n> original") === "No thanks");
 check("cleanReply handles wrapped 'wrote:'", cleanReply("Count me in\n\nOn Mon, Dec 1, 2026 at 10:00 AM Basil & Brass\n<sys@gmail.com> wrote:\n> hi") === "Count me in");
 
+console.log("\n▶ Resend sending (mocked API, fake key)");
+{
+  const { sendMail, provider, replyAddress } = await import("../lib/live/mailer.ts");
+  const realFetch = globalThis.fetch;
+  const calls: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
+  let status = 200;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify(status === 200 ? { id: "x" } : { name: "validation_error", message: "You can only send testing emails to your own email address" }), { status });
+  }) as typeof fetch;
+  process.env.RESEND_API_KEY = "test-key-not-real";
+  process.env.RESEND_FROM = "rsvp@example.com";
+  try {
+    check("provider is resend when RESEND_API_KEY is set", provider() === "resend");
+    const ok = await sendMail({ to: "guest@example.com", subject: "[EV-1] Hi", text: "Body", replyTo: "r@example.com" });
+    const c = calls[0];
+    check("posts to the Resend emails API", c?.url === "https://api.resend.com/emails");
+    check("bearer auth header", c?.headers.Authorization === "Bearer test-key-not-real");
+    check("from / to / subject / text / reply_to", c?.body.from === "Basil & Brass Events <rsvp@example.com>" && JSON.stringify(c.body.to) === '["guest@example.com"]' && c.body.subject === "[EV-1] Hi" && c.body.text === "Body" && c.body.reply_to === "r@example.com");
+    check("success is not a dry run", ok.ok && !ok.dry_run);
+    status = 403;
+    const bad = await sendMail({ to: "guest@example.com", subject: "s", text: "t" });
+    check("403 explains the verified-domain limit", !bad.ok && /verified domain/i.test(bad.error ?? ""), bad.error);
+    check("no Gmail inbox: no tagged reply-to", replyAddress("abc", "G1") === undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.RESEND_FROM;
+  }
+}
+
 console.log(`\n${fail ? "❌" : "✅"} ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

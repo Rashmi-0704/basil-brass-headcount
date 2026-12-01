@@ -2,7 +2,7 @@
 // (nothing leaves the server, the email is only recorded). Never throws.
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
-import { mailConfig } from "./config.ts";
+import { mailConfig, resendConfig } from "./config.ts";
 
 export interface OutgoingMail {
   to: string;
@@ -36,8 +36,46 @@ function transport(user: string, pass: string): Transporter {
   return t;
 }
 
+export type Provider = "resend" | "gmail" | "dry-run";
+
+/** Resend wins when its key is set; otherwise Gmail SMTP; otherwise dry run. */
+export function provider(): Provider {
+  if (resendConfig()) return "resend";
+  if (mailConfig()) return "gmail";
+  return "dry-run";
+}
+
+/** The From address guests see. */
 export function senderAddress(): string | null {
+  const r = resendConfig();
+  if (r) return r.from;
   return mailConfig()?.user ?? null;
+}
+
+async function sendViaResend(key: string, from: string, mail: OutgoingMail): Promise<SendOutcome> {
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: `Basil & Brass Events <${from}>`,
+        to: [mail.to],
+        subject: mail.subject,
+        text: mail.text,
+        ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (res.ok) return { ok: true, dry_run: false };
+    const body = (await res.json().catch(() => ({}))) as { message?: string; name?: string };
+    let msg = `Resend ${res.status}: ${body.message ?? body.name ?? res.statusText}`;
+    if (res.status === 403 && /own email|verify a domain|testing emails/i.test(msg))
+      msg += " (Without a verified domain, Resend only delivers to your own sign-up address. Verify a domain in Resend and set RESEND_FROM.)";
+    if (res.status === 401) msg += " (Check RESEND_API_KEY in Vercel.)";
+    return { ok: false, dry_run: false, error: msg.slice(0, 400) };
+  } catch (e) {
+    return { ok: false, dry_run: false, error: `Resend request failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300) };
+  }
 }
 
 /**
@@ -46,7 +84,8 @@ export function senderAddress(): string | null {
  * tag survives even when the guest replies from a different address than the one invited.
  */
 export function replyAddress(runTag: string, guestId: string): string | undefined {
-  const user = senderAddress();
+  // Replies must land in the Gmail inbox the app reads, whichever service sends.
+  const user = mailConfig()?.user;
   if (!user || !user.includes("@")) return undefined;
   const [local, domain] = user.split("@");
   const gid = guestId.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -59,6 +98,8 @@ export function parseReplyTag(address: string): { runTag: string; guestKey: stri
 }
 
 export async function sendMail(mail: OutgoingMail): Promise<SendOutcome> {
+  const rs = resendConfig();
+  if (rs) return sendViaResend(rs.key, rs.from, mail);
   const cfg = mailConfig();
   if (!cfg) return { ok: true, dry_run: true };
   try {

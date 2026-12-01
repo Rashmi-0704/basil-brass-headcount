@@ -16,6 +16,16 @@ export function mailConfig(): { user: string; pass: string } | null {
   return user && pass ? { user, pass } : null;
 }
 
+/**
+ * Resend (https://resend.com) for sending. RESEND_FROM must be on a domain verified in Resend;
+ * without one, Resend's test sender only delivers to the account owner's own address.
+ */
+export function resendConfig(): { key: string; from: string } | null {
+  const key = env("RESEND_API_KEY", "resend_api_key");
+  if (!key) return null;
+  return { key, from: env("RESEND_FROM", "resend_from") || "onboarding@resend.dev" };
+}
+
 export function redisConfig(): { url: string; token: string } | null {
   const url = env("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL", "kv_rest_api_url", "upstash_redis_rest_url");
   const token = env("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN", "kv_rest_api_token", "upstash_redis_rest_token");

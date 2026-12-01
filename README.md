@@ -153,6 +153,7 @@ Without Gmail credentials it runs in **dry-run** mode (emails are recorded on th
 | What | Where | Environment variables |
 |---|---|---|
 | Gmail account for the project, with 2-Step Verification on and an **App Password** | Google Account → Security → App passwords | `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Vercel → Settings → Environment Variables, Production, Sensitive) |
+| *Optional:* Resend for sending (used instead of Gmail SMTP when set). Needs a domain verified in Resend to email anyone other than your own Resend sign-up address. Replies are still read from the Gmail inbox. | resend.com → API Keys, Domains | `RESEND_API_KEY`, `RESEND_FROM` (an address on the verified domain) |
 | Storage so each event is remembered between ticks | Vercel → Storage → Upstash for Redis → connect to this project | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (added automatically) |
 | Scheduler | cron-job.org → new job → `https://<app>/api/live/tick` every 1 minute | none |
 | Reply reader | Google AI Studio | `GEMINI_API_KEY` |
