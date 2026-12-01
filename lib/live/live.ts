@@ -10,7 +10,7 @@ import { runRaw } from "../run.ts";
 import { readWorkbook, validateRoster } from "../roster.ts";
 import type { RawRoster } from "../roster.ts";
 import type { Email, FailureResult, Parser, SimulationResult } from "../types.ts";
-import { onServerless, storageKind } from "./config.ts";
+import { mailConfig, onServerless, storageKind } from "./config.ts";
 import { parseReplyTag, replyAddress, sendMail, senderAddress } from "./mailer.ts";
 import { activeRuns, backend, getRun, recentRuns, saveRun } from "./store.ts";
 import type { LiveLogEntry, LiveReply, LiveRun, SentRecord } from "./types.ts";
@@ -401,6 +401,10 @@ export function matchInbound(m: InboundMessage, runs: LiveRun[]): { run: LiveRun
     const guest = run?.roster.guests.find((g) => g.guest_id.toLowerCase().replace(/[^a-z0-9]/g, "") === tag.guestKey);
     if (run && guest) return { run, guestId: guest.guest_id };
   }
+  // Mail from the app's own mailbox is the app's own outgoing email (it lands in the same inbox),
+  // unless it came back through a tagged reply-to address above.
+  const own = (mailConfig()?.user ?? "").toLowerCase();
+  if (own && m.from === own) return null;
   const candidates = runs
     .filter((x) => x.roster.guests.some((g) => g.email.toLowerCase() === m.from))
     .sort((a, b) => {

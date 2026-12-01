@@ -549,7 +549,9 @@ function RunPanel({
             </thead>
             <tbody>
               {run.guests.map((g) => {
-                const last = g.replies[g.replies.length - 1];
+                // Latest reply that counted; replies after RSVPs closed are listed in Activity, not here.
+                const used = g.replies.filter((x) => x.minute <= run.window_minutes);
+                const last = used[used.length - 1] ?? g.replies[g.replies.length - 1];
                 return (
                   <tr key={g.guest_id}>
                     <td>

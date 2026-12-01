@@ -5,6 +5,9 @@ import { simpleParser } from "mailparser";
 import type { AddressObject } from "mailparser";
 import { mailConfig } from "./config.ts";
 
+/** Header stamped on every email the app sends (lower-case for mailparser lookups). */
+export const APP_HEADER = "x-basil-brass";
+
 export interface InboundMessage {
   uid: number;
   message_id: string;
@@ -77,8 +80,11 @@ export async function processInbox(since: Date, handler: (m: InboundMessage) => 
         if (!msg || !msg.source) continue;
         const received = msg.internalDate ? new Date(msg.internalDate) : new Date();
         if (received.getTime() < since.getTime() - 60_000) continue;
-        checked++;
         const p = await simpleParser(msg.source);
+        // Emails this app sent land in the same inbox when the guests are the sender's own addresses.
+        // They are never replies: skip them and leave them unread.
+        if (p.headers.get(APP_HEADER)) continue;
+        checked++;
         const headerList = ["delivered-to", "x-original-to", "envelope-to"].flatMap((h) => {
           const v = p.headers.get(h);
           return (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(typeof x === "object" && x && "text" in x ? (x as { text: string }).text : x).toLowerCase());

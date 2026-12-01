@@ -146,6 +146,14 @@ console.log("\n▶ Reply matching + cleaning");
 const fakeRun = { ...run0, tag: "abc123" };
 check("tag match", matchInbound({ uid: 1, message_id: "x", from: "x@y.com", recipients: ["sys+bb-abc123-g3@gmail.com"], subject: "", text: "", received_at: new Date() }, [fakeRun])?.guestId === "G3");
 check("sender match", matchInbound({ uid: 1, message_id: "x", from: "arjun@example.com", recipients: ["sys@gmail.com"], subject: "", text: "", received_at: new Date() }, [fakeRun])?.guestId === "G2");
+{
+  process.env.GMAIL_USER = "arjun@example.com";
+  process.env.GMAIL_APP_PASSWORD = "x";
+  check("own outgoing email is not a reply (sender = app mailbox)", matchInbound({ uid: 1, message_id: "x", from: "arjun@example.com", recipients: ["sys@gmail.com"], subject: "[EV-L1] Reminder", text: "", received_at: new Date() }, [fakeRun]) === null);
+  check("a tagged reply from the app mailbox still matches", matchInbound({ uid: 1, message_id: "x", from: "arjun@example.com", recipients: ["arjun+bb-abc123-g3@example.com"], subject: "", text: "", received_at: new Date() }, [fakeRun])?.guestId === "G3");
+  delete process.env.GMAIL_USER;
+  delete process.env.GMAIL_APP_PASSWORD;
+}
 check("no match", matchInbound({ uid: 1, message_id: "x", from: "nobody@x.com", recipients: ["sys@gmail.com"], subject: "", text: "", received_at: new Date() }, [fakeRun]) === null);
 check("cleanReply drops signature", cleanReply("Yes coming\n\nSent from my iPhone") === "Yes coming");
 check("cleanReply drops > quotes", cleanReply("No thanks\n> original") === "No thanks");

@@ -63,6 +63,7 @@ async function sendViaResend(key: string, from: string, mail: OutgoingMail): Pro
         subject: mail.subject,
         text: mail.text,
         ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+        headers: { "X-Basil-Brass": "sent" },
       }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -109,6 +110,7 @@ export async function sendMail(mail: OutgoingMail): Promise<SendOutcome> {
       subject: mail.subject,
       text: mail.text,
       ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
+      headers: { "X-Basil-Brass": "sent" },
     });
     return { ok: true, dry_run: false };
   } catch (e) {
