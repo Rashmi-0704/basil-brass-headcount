@@ -356,7 +356,8 @@ let resolvedModel: string | null = null;
 
 function apiKey(): string | null {
   if (process.env.DISABLE_AI === "1" || process.env.DISABLE_AI === "true") return null;
-  return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || null;
+  // Accept the conventional upper-case name and a lower-case one (env names are case-sensitive and easy to mistype).
+  return process.env.GEMINI_API_KEY?.trim() || process.env.gemini_api_key?.trim() || process.env.GOOGLE_API_KEY?.trim() || null;
 }
 
 export function aiAvailable(): boolean {
