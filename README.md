@@ -197,7 +197,10 @@ Node ≥ 22.6 (tests use `node --experimental-strip-types`).
 | `lib/engine.ts` | The simulation: invites → reminders/replies/clarifications on a virtual clock → seating → escalations, confirmations, waitlist, final headcount |
 | `lib/run.ts` | validate → interpret → simulate; builds the host "guest list problem" email on failure |
 | `app/api/process/route.ts` | API: multipart / raw / JSON, CORS, 200/400/500 |
-| `app/page.tsx` | Web UI: hero, 3-step uploader (file → optional replies → run), how it works, samples, API help |
+| `app/page.tsx` | Front page (Headcount tab): headline, upload card, results. Kept deliberately minimal |
+| `app/demo/page.tsx` | Demo tab: one-click sample runs, reply editor, how it works, file format, developer API |
+| `app/components/Runner.tsx` | Upload card + results, shared by the front page (simple) and the Demo tab (with reply editor) |
+| `app/components/SiteNav.tsx` | Shared top bar with the Headcount / Live email / Demo tabs, footer and background |
 | `app/components/Results.tsx` | Results: banner, animated stat tiles, final headcount email, escalations, guest list (filters, search, per-reply AI reading), outbox |
 | `app/components/SeatMap.tsx` | The venue as seats coloured by party (VIP / guest / free) plus the waitlist outside the room |
 | `app/components/Timeline.tsx` | The RSVP window on the simulated clock with a GSAP playhead; click a marker to see what happened at that minute |

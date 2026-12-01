@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RosterIssue } from "@/lib/types.ts";
 import type { RunSummary, RunView } from "@/lib/live/view.ts";
-import { CopyButton, Icon, IssueList, Logo, MailCard, StatusPill } from "../components/ui";
+import { CopyButton, Icon, IssueList, MailCard, StatusPill } from "../components/ui";
+import { Backdrop, SiteFooter, SiteNav } from "../components/SiteNav";
 
 interface Status {
   sending: { provider: "resend" | "gmail" | "dry-run"; from: string | null };
@@ -153,36 +154,15 @@ export default function LivePage() {
 
   return (
     <div className="page live-page">
-      <div className="bg" aria-hidden>
-        <div className="blob blob-1" />
-        <div className="blob blob-2" />
-        <div className="grain" />
-      </div>
-
-      <nav className="nav">
-        <a className="brand" href="/">
-          <Logo size={34} />
-          <span>
-            <b>Basil &amp; Brass</b>
-            <small>Live email mode</small>
-          </span>
-        </a>
-        <div className="nav-links">
-          <a href="/">Instant mode</a>
-          <a className="btn btn-sm btn-primary" href="#start">
-            <Icon.Mail size={15} /> Start a live run
-          </a>
-        </div>
-      </nav>
+      <Backdrop />
+      <SiteNav />
 
       <main className="wrap live-wrap">
         <header className="live-head">
           <span className="eyebrow">Live email mode</span>
           <h1>Real emails, real replies, real clock.</h1>
-          <p className="hero-sub">
-            Upload a guest list and the invitations go out from the connected Gmail account. Guests reply from their own inbox. Reminders,
-            the one clarifying question, VIP escalations, waitlist notices and the Final headcount are sent on time by the same rules as instant
-            mode.
+          <p className="home-sub live-sub">
+            Invitations go out by email, guests reply from their own inbox, and every reminder and the Final headcount are sent on time.
           </p>
         </header>
 
@@ -221,9 +201,7 @@ export default function LivePage() {
                 {starting ? <span className="spinner" /> : <Icon.Mail size={16} />} {starting ? "Sending invitations…" : "Send invitations"}
               </button>
               <p className="muted small tip">
-                Demo tip: put your own Gmail addresses as guests (for example <code>you+neha@gmail.com</code>, <code>you+arjun@gmail.com</code>),
-                set <b>reminder_gap_minutes = 2</b> and <b>rsvp_window_minutes = 6</b>, and reply from your inbox.{" "}
-                <a href="/samples/07_live_demo_template.xlsx">Download the live demo template</a> (replace YOURNAME).
+                Invitations go out as soon as you click. Need a test file? See the <a href="/demo#samples">Demo tab</a>.
               </p>
               {startError && <StartErrorView e={startError} />}
             </section>
@@ -275,13 +253,7 @@ export default function LivePage() {
         </div>
       </main>
 
-      <footer className="footer">
-        <div className="brand">
-          <Logo size={26} />
-          <span>Basil &amp; Brass Events · Pune</span>
-        </div>
-        <span className="muted small">Talks to guests and the host only. Never the caterer.</span>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
